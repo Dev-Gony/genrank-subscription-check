@@ -1,0 +1,13 @@
+.git
+.cache
+.env
+.env.*
+screenshots/
+scripts/
+tests/
+docs/
+data/raw/
+__pycache__/
+*.pyc
+.pytest_cache/
+screenshots

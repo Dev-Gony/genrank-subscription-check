@@ -1,0 +1,634 @@
+/* 내 구독 점검 — 브라우저 동작.
+   서버가 첫 HTML을 다 그려 두고(SSR), 여기서는 구독표 편집·결정 버튼·계산·캘린더 링크·
+   결정 카드 PNG만 맡는다. 개인 구독표는 localStorage와 주소의 ?p= 에만 있고 서버로 보내지 않는다. */
+(function () {
+  "use strict";
+
+  var dataEl = document.getElementById("app-data");
+  if (!dataEl) return;
+  var DATA = JSON.parse(dataEl.textContent);
+  var STORAGE_KEY = "nae-gudok-plan-v1";
+  var reality = { pendingReload: false };
+
+  // ---------------------------------------------------------------- 날짜 도우미 (서버와 같은 규칙)
+  var WD = ["일", "월", "화", "수", "목", "금", "토"];
+  function parseISO(s) {
+    var p = String(s).split("-").map(Number);
+    return new Date(p[0], p[1] - 1, p[2]);
+  }
+  var TODAY = parseISO(DATA.today || new Date().toISOString().slice(0, 10));
+  function lastDay(y, m) { return new Date(y, m + 1, 0).getDate(); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function diffDays(a, b) {
+    return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+  }
+  function nextBilling(today, day) {
+    var d = Math.max(1, Math.min(31, Number(day) || 1));
+    var thisDay = Math.min(d, lastDay(today.getFullYear(), today.getMonth()));
+    if (thisDay >= today.getDate()) return new Date(today.getFullYear(), today.getMonth(), thisDay);
+    var ny = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear();
+    var nm = (today.getMonth() + 1) % 12;
+    return new Date(ny, nm, Math.min(d, lastDay(ny, nm)));
+  }
+  function dateLabel(d) { return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WD[d.getDay()] + ")"; }
+  function dateFull(d) { return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + WD[d.getDay()] + "요일"; }
+
+  // ---------------------------------------------------------------- 서식
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function won(n) {
+    var v = Number(n) || 0;
+    return Math.round(v).toLocaleString("ko-KR") + "원";
+  }
+  function pct(x) { return Math.round((Number(x) || 0) * 100) + "%"; }
+  function deltaTxt(d) {
+    if (d === null || d === undefined) return "";
+    if (d > 0) return " · ▲" + d;
+    if (d < 0) return " · ▼" + Math.abs(d);
+    return " · 순위 그대로";
+  }
+
+  // ---------------------------------------------------------------- 구독표 부호화
+  function b64urlEncode(str) {
+    var bytes = new TextEncoder().encode(str), bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function encodePlan(p) {
+    return b64urlEncode(JSON.stringify({ s: p.s || [], c: p.c || [], n: p.n || {}, q: p.q || {} }));
+  }
+
+  function normalizePlan(p) {
+    var out = { s: [], c: [], n: {}, q: {} };
+    (p && p.s || []).forEach(function (x) {
+      if (!x || !x.k) return;
+      if (out.s.some(function (y) { return y.k === x.k; })) return;
+      var item = { k: String(x.k), p: Math.max(0, Math.min(2000000, Number(x.p) || 0)), d: Math.max(1, Math.min(31, Number(x.d) || 1)), v: (x.v === "keep" || x.v === "cancel" || x.v === "swap") ? x.v : "" };
+      if (item.v === "swap" && x.t) item.t = String(x.t);
+      out.s.push(item);
+    });
+    (p && p.c || []).forEach(function (x, i) {
+      if (!x || !x.n) return;
+      out.c.push({ id: String(x.id || ("x" + (i + 1))), n: String(x.n).slice(0, 40), p: Math.max(0, Math.min(2000000, Number(x.p) || 0)), d: Math.max(1, Math.min(31, Number(x.d) || 1)), v: (x.v === "keep" || x.v === "cancel" || x.v === "swap") ? x.v : "" });
+    });
+    if (p && p.n && typeof p.n === "object") {
+      Object.keys(p.n).forEach(function (k) { if (p.n[k]) out.n[k] = String(p.n[k]).slice(0, 200); });
+    }
+    if (p && p.q && typeof p.q === "object") {
+      Object.keys(p.q).forEach(function (k) { if (p.q[k]) out.q[k] = true; });
+    }
+    return out;
+  }
+
+  function readStored() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return normalizePlan(JSON.parse(raw));
+    } catch (e) { return null; }
+  }
+  function writeStored(p) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e) { /* 사파리 프라이빗 등 */ }
+  }
+  function urlHasP() { return new URLSearchParams(location.search).has("p"); }
+  function setUrlPlan(p) {
+    var url = new URL(location.href);
+    url.searchParams.set("p", encodePlan(p));
+    history.replaceState(null, "", url.pathname + "?" + url.searchParams.toString() + url.hash);
+  }
+  function reloadWithPlan(p, hash) {
+    var enc = encodePlan(p);
+    var path = location.pathname + "?p=" + encodeURIComponent(enc);
+    var current = new URL(location.href);
+    if (current.pathname === location.pathname && current.searchParams.get("p") === enc) {
+      location.reload();
+      return;
+    }
+    location.href = path + (hash || "");
+  }
+
+  // ---------------------------------------------------------------- 상태
+  var state = normalizePlan(DATA.plan);
+  var HAS_URL_P = urlHasP();
+  if (HAS_URL_P) {
+    writeStored(state);  // 서버가 정규화한 값을 저장본으로 삼는다
+  } else {
+    var stored = readStored();
+    if (stored) {
+      // 저장해 둔 내 구독표가 있으면 서버 렌더 주소로 옮겨 바로 내 값으로 다시 그린다
+      var target = location.pathname + "?p=" + encodeURIComponent(encodePlan(stored)) + location.hash;
+      location.replace(target);
+      return;
+    }
+    if (!document.getElementById("due-list")) {
+      // 구독 상세 페이지에서 처음 '내 구독표에 추가'를 누를 때는 빈 구독표에서 시작한다
+      state = normalizePlan({});
+    }
+  }
+
+  function commit(opts) {
+    writeStored(state);
+    if (opts && opts.reload) { reloadWithPlan(state, opts.hash || ""); return true; }
+    setUrlPlan(state);
+    return false;
+  }
+
+  // ---------------------------------------------------------------- 화면 계산 (서버 build_plan_view와 같은 규칙)
+  function deriveItem(id, name, price, day, decision, targetKey, P, key, customId) {
+    var charge = nextBilling(TODAY, day);
+    var dday = diffDays(TODAY, charge);
+    var night = addDays(charge, -1);
+    var nightDday = diffDays(TODAY, night);
+    var nightLabel = nightDday === 0 ? "오늘 밤 10시" : nightDday === 1 ? "내일 밤 10시" : (nightDday < 0 ? "지난밤" : dateLabel(night) + " 밤 10시");
+    var ddayLabel = dday === 0 ? "오늘" : dday === 1 ? "내일" : "D-" + dday;
+    var urgency = dday === 0 ? "now" : dday === 1 ? "d1" : dday <= 3 ? "soon" : "later";
+    var altPresets = (P && P.alt_presets) || [];
+    var saved = 0, targetInfo = null;
+    if (decision === "cancel") saved = price;
+    else if (decision === "swap") {
+      var tk = null;
+      if (targetKey) { altPresets.forEach(function (a) { if (a.key === targetKey) tk = a; }); }
+      if (!tk && altPresets.length) tk = altPresets[0];
+      if (tk) { targetInfo = tk; saved = Math.max(0, price - tk.price); }
+    }
+    return {
+      id: id, key: key, customId: customId, name: name, price: price, day: day,
+      decision: decision, decisionLabel: decision === "keep" ? "유지" : decision === "cancel" ? "해지" : decision === "swap" ? "갈아타기" : "미정",
+      target: targetInfo, saved: saved,
+      charge: charge, chargeLabel: dateLabel(charge), nightLabel: nightLabel, dday: dday, ddayLabel: ddayLabel, urgency: urgency,
+      hasInsight: !!P, url: P ? P.url : null,
+      categoryName: P ? P.category_name : null, rank: P ? P.rank : null, delta: P ? P.delta : null,
+      rate: P ? P.rate : null, mentionedBy: P ? P.mentioned_by : null, ofModels: P ? P.of_models : null,
+      models: P ? P.models : null, altPresets: altPresets
+    };
+  }
+
+  function buildView() {
+    var items = [];
+    state.s.forEach(function (s) {
+      var P = DATA.presets[s.k];
+      if (!P) return;
+      items.push(deriveItem(s.k, P.name, s.p, s.d, s.v || "", s.t || null, P, s.k, null));
+    });
+    state.c.forEach(function (c) {
+      items.push(deriveItem("custom:" + c.id, c.n, c.p, c.d, c.v || "", null, null, null, c.id));
+    });
+    items.sort(function (a, b) { return a.dday - b.dday || b.price - a.price || a.name.localeCompare(b.name, "ko"); });
+    var monthlyTotal = 0, saved = 0, swapSaving = 0, kept = 0, pending = 0;
+    var counts = { keep: 0, cancel: 0, swap: 0, "": 0 };
+    items.forEach(function (x) {
+      monthlyTotal += x.price;
+      counts[x.decision] = (counts[x.decision] || 0) + 1;
+      if (x.decision === "cancel") saved += x.price;
+      else if (x.decision === "swap") swapSaving += x.saved;
+      else if (x.decision === "keep") kept += x.price;
+      else pending += x.price;
+    });
+    return {
+      items: items, monthlyTotal: monthlyTotal, savedTotal: saved + swapSaving, savedYearly: (saved + swapSaving) * 12,
+      kept: kept, pending: pending, counts: counts
+    };
+  }
+
+  function findPresetSub(key) { for (var i = 0; i < state.s.length; i++) if (state.s[i].k === key) return state.s[i]; return null; }
+  function findCustom(id) { for (var i = 0; i < state.c.length; i++) if (state.c[i].id === id) return state.c[i]; return null; }
+
+  // ---------------------------------------------------------------- 홈: 다시 그리기
+  var isHome = !!document.getElementById("due-list");
+
+  function renderCallout(v) {
+    var el = document.getElementById("tonight-callout");
+    if (!el) return;
+    var tomorrow = v.items.filter(function (x) { return x.dday === 1; });
+    var todays = v.items.filter(function (x) { return x.dday === 0; });
+    var html = "";
+    if (tomorrow.length) {
+      var t = tomorrow[0];
+      html = '<p class="callout-big"><span class="stamp stamp-urgent">' + esc(t.ddayLabel) + '</span> ' + esc(t.chargeLabel) + ' 아침 <strong>' + won(t.price) + '</strong>이 빠져나갑니다 — ' + esc(t.name) + '</p>' +
+        '<p class="callout-sub">오늘 밤 10시가 해지·유지의 마지막 결정 시간입니다. 아래에서 유지·해지·갈아타기를 고르면 이번 달 아끼는 돈이 바로 계산됩니다.</p>';
+    } else if (todays.length) {
+      var t2 = todays[0];
+      html = '<p class="callout-big"><span class="stamp stamp-urgent">오늘</span> ' + esc(t2.name) + ' <strong>' + won(t2.price) + '</strong>이 오늘 결제일입니다.</p>' +
+        '<p class="callout-sub">이미 빠져나갔다면 다음 달 결제일(' + esc(t2.chargeLabel) + ') 밤을 미리 잡아 두세요. 아직이라면 지금이 마지막입니다.</p>';
+    } else if (v.items.length) {
+      var t3 = v.items[0];
+      html = '<p class="callout-big"><span class="stamp">' + esc(t3.ddayLabel) + '</span> 다음 결제는 ' + esc(t3.chargeLabel) + ' ' + esc(t3.name) + ' <strong>' + won(t3.price) + '</strong>입니다.</p>' +
+        '<p class="callout-sub">결제 전날 밤은 ' + esc(t3.nightLabel) + '입니다. 그 밤에 다시 열어 유지·해지·갈아타기를 정하면 됩니다.</p>';
+    } else {
+      html = '<p class="callout-big">구독표가 비어 있습니다. 아래에서 쓰는 구독을 골라 주세요.</p>';
+    }
+    el.innerHTML = html;
+  }
+
+  function dueRowHTML(it) {
+    var meta = it.hasInsight
+      ? esc(it.categoryName) + " " + it.rank + "위" + deltaTxt(it.delta) + " · AI 6곳 중 " + it.mentionedBy + "곳 언급 (" + pct(it.rate) + ")"
+      : "직접 추가한 구독 · GenRank.com 색인 밖";
+    var nameHtml = it.url ? '<a class="due-name" href="' + it.url + '">' + esc(it.name) + '</a>' : '<span class="due-name">' + esc(it.name) + '</span>';
+    function seg(v, label) {
+      return '<button type="button" data-act="decide" data-id="' + esc(it.id) + '" data-v="' + v + '" aria-pressed="' + (it.decision === v ? "true" : "false") + '">' + label + '</button>';
+    }
+    var swap = "";
+    if (it.decision === "swap" && it.altPresets.length) {
+      swap = '<div class="swap-row"><label>갈아탈 서비스 <select data-act="target" data-id="' + esc(it.id) + '">';
+      it.altPresets.forEach(function (a) {
+        swap += '<option value="' + esc(a.key) + '"' + (it.target && it.target.key === a.key ? " selected" : "") + '>' + esc(a.name) + ' (' + won(a.price) + ')</option>';
+      });
+      swap += '</select></label></div>';
+    }
+    return '<li class="due-row urgency-' + it.urgency + '" data-id="' + esc(it.id) + '">' +
+      '<div class="due-when"><span class="dday">' + esc(it.ddayLabel) + '</span><span class="due-date">' + esc(it.chargeLabel) + '</span><span class="due-night">' + esc(it.nightLabel) + '</span></div>' +
+      '<div class="due-main">' + nameHtml + '<span class="due-meta">' + meta + '</span></div>' +
+      '<div class="due-amount">' + won(it.price) + '</div>' +
+      '<div class="seg" role="group" aria-label="' + esc(it.name) + ' 이번 달 결정">' + seg("keep", "유지") + seg("cancel", "해지") + seg("swap", "갈아타기") + '</div>' +
+      swap + '</li>';
+  }
+
+  function renderDue(v) {
+    var el = document.getElementById("due-list");
+    if (!el) return;
+    el.innerHTML = v.items.length ? v.items.map(dueRowHTML).join("") : "";
+  }
+
+  function renderLedger(v) {
+    var t = document.getElementById("ledger-total");
+    if (t) t.textContent = won(v.monthlyTotal);
+    var s = document.getElementById("ledger-saved");
+    if (s) s.innerHTML = "월 " + won(v.savedTotal) + ' <span class="ledger-sub">· 연 ' + won(v.savedYearly) + "</span>";
+    var k = document.getElementById("ledger-kept");
+    if (k) k.innerHTML = won(v.kept) + ' <span class="ledger-sub">/ ' + won(v.pending) + " (" + v.counts[""] + "개 미정)</span>";
+  }
+
+  function sixBarsHTML(models) {
+    var out = '<ol class="six-bars" aria-label="AI별 언급률">';
+    (models || []).forEach(function (m) {
+      var h = Math.floor((m.pct || 0) * 100);
+      out += '<li title="' + esc(m.short) + " " + m.mentions + "/" + m.trials + '"><span class="sb-track"><i style="height: ' + h + '%"></i></span><span class="sb-val">' + m.mentions + "/" + m.trials + '</span><span class="sb-name">' + esc(m.short) + "</span></li>";
+    });
+    return out + "</ol>";
+  }
+
+  function thermoHTML(it) {
+    var rank = esc(it.categoryName) + ' <strong>' + it.rank + "위</strong>" + (it.delta !== null && it.delta !== undefined ? deltaTxt(it.delta).replace(" · ", " · ") : "");
+    var alt = "";
+    if (it.altPresets && it.altPresets.length) {
+      alt = '<p class="thermo-alt">함께 불린 대안: ' + it.altPresets.map(function (a) { return '<a href="/s/' + esc(a.key) + '/">' + esc(a.name) + "</a>"; }).join(", ") + "</p>";
+    }
+    return '<li class="thermo" data-id="' + esc(it.id) + '">' +
+      '<div class="thermo-head"><a class="thermo-name" href="' + it.url + '">' + esc(it.name) + '</a><span class="thermo-rank">' + rank + "</span></div>" +
+      '<div class="thermo-body"><p class="thermo-rate"><strong>' + pct(it.rate) + "</strong> <span>AI 6곳 중 " + it.mentionedBy + "곳이 답변에 넣음</span></p>" +
+      sixBarsHTML(it.models) + alt + "</div>" +
+      '<a class="thermo-more" href="' + it.url + '">자세히 — 인용 출처·질문 보기 →</a></li>';
+  }
+
+  function renderThermo(v) {
+    var el = document.getElementById("ai-thermo");
+    if (!el) return;
+    var withInsight = v.items.filter(function (x) { return x.hasInsight; });
+    el.innerHTML = withInsight.map(thermoHTML).join("");
+  }
+
+  function updateIcsLink() {
+    var a = document.getElementById("ics-link");
+    if (!a) return;
+    var p = encodePlan(state);
+    if (document.body.dataset.page === "subs" && a.dataset.only) {
+      a.href = "/calendar.ics?p=" + encodeURIComponent(p) + "&only=" + encodeURIComponent(a.dataset.only);
+    } else {
+      a.href = "/calendar.ics?p=" + encodeURIComponent(p);
+    }
+  }
+
+  function renderCheckProgress() {
+    var el = document.getElementById("check-progress");
+    if (!el) return;
+    var total = (DATA.checklist || []).length || 4;
+    var done = Object.keys(state.q || {}).filter(function (k) { return state.q[k]; }).length;
+    el.textContent = done + "/" + total;
+  }
+
+  function refreshAll(opts) {
+    var v = buildView();
+    renderCallout(v);
+    renderDue(v);
+    renderLedger(v);
+    if (!opts || opts.thermo !== false) renderThermo(v);
+    updateIcsLink();
+    renderCheckProgress();
+    return v;
+  }
+
+  // ---------------------------------------------------------------- 홈: 이벤트
+  if (isHome) {
+    updateIcsLink();
+    renderCheckProgress();
+
+    document.addEventListener("click", function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('[data-act="decide"]') : null;
+      if (btn) {
+        var id = btn.dataset.id, val = btn.dataset.v;
+        var sub = findPresetSub(id), cus = findCustom(id);
+        var item = sub || cus;
+        if (!item) return;
+        item.v = (item.v === val) ? "" : val;   // 같은 버튼을 다시 누르면 미정으로
+        if (val === "swap") {
+          var P = sub ? DATA.presets[sub.k] : null;
+          var alts = (P && P.alt_presets) || [];
+          if (alts.length) {
+            var ok = !item.t || !alts.some(function (a) { return a.key === item.t; });
+            if (ok) item.t = alts[0].key;
+          }
+        }
+        commit();
+        refreshAll({ thermo: false });
+        return;
+      }
+      var removeBtn = ev.target.closest ? ev.target.closest('[data-act="remove"]') : null;
+      if (removeBtn) {
+        var rid = removeBtn.dataset.id;
+        state.s = state.s.filter(function (x) { return x.k !== rid; });
+        state.c = state.c.filter(function (x) { return "custom:" + x.id !== rid && x.id !== rid; });
+        delete state.n[rid];
+        commit({ reload: true, hash: "#plan" });
+        return;
+      }
+      var addBtn = ev.target.closest ? ev.target.closest('[data-act="add"]') : null;
+      if (addBtn) {
+        var k = addBtn.dataset.key, P = DATA.presets[k];
+        if (!P) return;
+        if (!findPresetSub(k)) state.s.push({ k: k, p: P.price, d: P.day, v: "" });
+        commit({ reload: true, hash: "#mysub" });
+        return;
+      }
+      if (ev.target.id === "copy-link") {
+        var status = document.getElementById("action-status");
+        var url = location.href;
+        function done(ok) { if (status) status.textContent = ok ? "내 구독표 링크를 복사했습니다. 붙여넣어 다른 기기에서 열어 보세요." : "복사에 실패했습니다. 주소창의 주소를 직접 복사해 주세요."; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
+        } else { done(false); }
+        return;
+      }
+      if (ev.target.id === "card-btn") {
+        makeCard();
+        return;
+      }
+    });
+
+    document.addEventListener("change", function (ev) {
+      var t = ev.target;
+      if (!t.dataset || !t.dataset.act) return;
+      var act = t.dataset.act, id = t.dataset.id;
+      if (act === "target") {
+        var sub = findPresetSub(id);
+        if (sub) { sub.t = t.value; commit(); refreshAll({ thermo: false }); }
+        return;
+      }
+      if (act === "day") {
+        var sub2 = findPresetSub(id), cus = findCustom((id || "").replace(/^custom:/, ""));
+        var item = sub2 || cus;
+        if (item) { item.d = Math.max(1, Math.min(31, Number(t.value) || 1)); commit(); refreshAll({ thermo: false }); }
+        return;
+      }
+      if (act === "toggle") {
+        var key = t.dataset.key, P = DATA.presets[key];
+        if (!P) return;
+        if (t.checked) {
+          if (!findPresetSub(key)) state.s.push({ k: key, p: P.price, d: P.day, v: "" });
+        } else {
+          state.s = state.s.filter(function (x) { return x.k !== key; });
+          delete state.n[key];
+        }
+        commit({ reload: true, hash: "#plan" });
+        return;
+      }
+      if (act === "check") {
+        var ck = t.dataset.key;
+        if (t.checked) state.q[ck] = true; else delete state.q[ck];
+        commit();
+        renderCheckProgress();
+        return;
+      }
+      if (act === "note") {
+        var nid = id || (document.getElementById("mysub") ? document.getElementById("mysub").dataset.key : "");
+        if (t.value.trim()) state.n[nid] = t.value.slice(0, 200); else delete state.n[nid];
+        commit();
+        return;
+      }
+    });
+
+    document.addEventListener("input", function (ev) {
+      var t = ev.target;
+      if (!t.dataset || t.dataset.act !== "price") return;
+      var id = t.dataset.id;
+      var sub = findPresetSub(id), cus = findCustom((id || "").replace(/^custom:/, ""));
+      var item = sub || cus;
+      if (!item) return;
+      var v = Math.max(0, Math.min(2000000, Math.round(Number(t.value) || 0)));
+      item.p = v;
+      commit();
+      var v2 = buildView();
+      renderLedger(v2);
+      renderCallout(v2);
+      updateIcsLink();
+      var row = document.querySelector('.due-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      if (row) {
+        var amt = row.querySelector(".due-amount");
+        if (amt) amt.textContent = won(v);
+      }
+    });
+
+    var customForm = document.getElementById("custom-form");
+    if (customForm) {
+      customForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var f = customForm.elements;
+        var name = (f.name.value || "").trim().slice(0, 40);
+        if (!name) return;
+        var id = "x" + Date.now().toString(36);
+        state.c.push({ id: id, n: name, p: Math.max(0, Math.round(Number(f.price.value) || 0)), d: Number(f.day.value) || 1, v: "" });
+        commit({ reload: true, hash: "#plan" });
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------- 구독 상세 페이지
+  if (document.getElementById("mysub")) {
+    var key = document.getElementById("mysub").dataset.key;
+    var icsA = document.getElementById("ics-link");
+    document.addEventListener("click", function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('[data-act="decide"]') : null;
+      if (btn) {
+        var sub = findPresetSub(key);
+        if (!sub) return;
+        var val = btn.dataset.v;
+        sub.v = (sub.v === val) ? "" : val;
+        if (val === "swap") {
+          var P = DATA.presets[key];
+          var alts = (P && P.alt_presets) || [];
+          if (alts.length && (!sub.t || !alts.some(function (a) { return a.key === sub.t; }))) sub.t = alts[0].key;
+        }
+        writeStored(state);
+        reloadWithPlan(state, "#mysub");
+        return;
+      }
+      var rm = ev.target.closest ? ev.target.closest('[data-act="remove"]') : null;
+      if (rm) {
+        state.s = state.s.filter(function (x) { return x.k !== key; });
+        delete state.n[key];
+        writeStored(state);
+        location.href = "/s/" + key + "/" + (state.s.length || state.c.length ? "?p=" + encodeURIComponent(encodePlan(state)) : "");
+        return;
+      }
+      var add = ev.target.closest ? ev.target.closest('[data-act="add"]') : null;
+      if (add) {
+        var P2 = DATA.presets[add.dataset.key || key];
+        if (!P2) return;
+        if (!findPresetSub(key)) state.s.push({ k: key, p: P2.price, d: P2.day, v: "" });
+        writeStored(state);
+        reloadWithPlan(state, "#mysub");
+      }
+    });
+    function saveNote(ev) {
+      var t = ev.target;
+      if (t.dataset && t.dataset.act === "note") {
+        if (t.value.trim()) state.n[key] = t.value.slice(0, 200); else delete state.n[key];
+        writeStored(state);
+        setUrlPlan(state);  // 새로고침·뒤로가기에도 메모가 남도록 주소의 구독표도 갱신
+      }
+    }
+    document.addEventListener("change", saveNote);
+    document.addEventListener("input", saveNote);
+    var subActions = document.querySelectorAll('.mysub-actions a[href^="/calendar.ics"]');
+    subActions.forEach(function (a) {
+      a.addEventListener("click", function () { a.href = "/calendar.ics?p=" + encodeURIComponent(encodePlan(state)) + "&only=" + encodeURIComponent(key); });
+    });
+    // 구독 상세의 내부 링크가 낡은 구독표 토큰을 들고 가지 않도록 클릭 직전에 최신 토큰으로 바꾼다
+    document.addEventListener("click", function (ev) {
+      var a = ev.target.closest ? ev.target.closest('a[href*="p="]') : null;
+      if (!a) return;
+      var enc = encodePlan(state);
+      a.href = a.getAttribute("href").replace(/p=[^&#]*/, "p=" + encodeURIComponent(enc));
+    }, true);
+  }
+
+  // ---------------------------------------------------------------- 결정 카드 PNG
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+
+  async function makeCard() {
+    var status = document.getElementById("action-status");
+    var previewWrap = document.getElementById("card-preview");
+    var previewImg = previewWrap ? previewWrap.querySelector("img") : null;
+    try {
+      if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+      var W = 1080, H = 1440;
+      var c = document.createElement("canvas"); c.width = W; c.height = H;
+      var g = c.getContext("2d");
+      var PAPER = "#F3EEE4", INK = "#1A1714", INK2 = "#57504A", RULE = "#C9BEAC", ACCENT = "#C63B1D", KEEP = "#1D5A43", SWAP = "#2C4A6B";
+      g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+      g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(34, 34, W - 68, H - 68);
+
+      function txt(s, x, y, o) {
+        o = o || {};
+        g.font = (o.weight || 700) + " " + (o.size || 32) + "px " + (o.serif ? '"Noto Serif KR", serif' : '"Pretendard", sans-serif');
+        g.fillStyle = o.color || INK;
+        g.textAlign = o.align || "left";
+        g.textBaseline = "alphabetic";
+        g.fillText(String(s), x, y);
+      }
+      function line(y, color, w) { g.strokeStyle = color || RULE; g.lineWidth = w || 2; g.beginPath(); g.moveTo(80, y); g.lineTo(W - 80, y); g.stroke(); }
+
+      var v = buildView();
+
+      txt("내 구독 점검 · 결제일 전날 밤 10분", 80, 112, { size: 28, weight: 800, color: ACCENT });
+      txt("이번 달 구독 결정 카드", 80, 204, { size: 64, serif: true });
+      txt(dateFull(TODAY) + " 밤 기준 · 측정 주 " + DATA.week_start + " (" + DATA.week_label + ") · 출처: GenRank.com", 80, 252, { size: 24, weight: 500, color: INK2 });
+      line(284, INK, 3);
+
+      txt("이번 달 총 결제 예정", 80, 340, { size: 26, weight: 600, color: INK2 });
+      txt(won(v.monthlyTotal), 80, 424, { size: 82, weight: 800 });
+      txt("해지·갈아타기로 아끼는 돈", 620, 340, { size: 26, weight: 600, color: INK2 });
+      txt("월 " + won(v.savedTotal), 620, 398, { size: 46, weight: 800, color: v.savedTotal > 0 ? ACCENT : INK });
+      txt("연 " + won(v.savedYearly), 620, 440, { size: 24, weight: 500, color: INK2 });
+      txt("이번 달 결정: 유지 " + v.counts.keep + "개 · 해지 " + v.counts.cancel + "개 · 갈아타기 " + v.counts.swap + "개 · 미정 " + v.counts[""] + "개", 80, 492, { size: 24, weight: 600, color: INK });
+      line(524, INK, 2);
+
+      var rows = v.items.slice(0, 8);
+      var y = 586;
+      rows.forEach(function (it) {
+        var col = it.decision === "keep" ? KEEP : it.decision === "cancel" ? ACCENT : it.decision === "swap" ? SWAP : INK2;
+        txt(it.ddayLabel, 80, y, { size: 28, weight: 800, color: it.dday <= 1 ? ACCENT : INK });
+        txt(it.name, 200, y, { size: 36, weight: 700 });
+        var meta = it.hasInsight
+          ? it.categoryName + " " + it.rank + "위 · AI 6곳 중 " + it.mentionedBy + "곳 언급 (" + pct(it.rate) + ")"
+          : "직접 추가한 구독 · GenRank.com 색인 밖";
+        if (it.target) meta += " → " + it.target.name;
+        txt(meta, 200, y + 30, { size: 20, weight: 500, color: INK2 });
+        txt(won(it.price), 1000, y, { size: 32, weight: 700, align: "right" });
+        // 결정 도장
+        g.lineWidth = 2.5; g.strokeStyle = col;
+        roundRect(g, 890, y + 14, 110, 34, 3); g.stroke();
+        g.fillStyle = col;
+        g.font = '700 21px "Pretendard", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(it.decisionLabel, 945, y + 32);
+        g.textBaseline = "alphabetic";
+        y += 84;
+        line(y - 28, RULE, 1);
+      });
+      if (v.items.length > rows.length) {
+        txt("외 " + (v.items.length - rows.length) + "개 구독은 오늘 밤의 점검에서 확인하세요", 80, y, { size: 22, weight: 600, color: INK2 });
+      }
+      if (!v.items.length) txt("아직 구독표가 비어 있습니다.", 80, y, { size: 30, weight: 600, color: INK2 });
+      if (v.counts[""] > 0) {
+        txt("아직 " + v.counts[""] + "개가 미정입니다. 오늘 밤 10분이면 충분합니다.", 80, 1272, { size: 28, weight: 700, color: ACCENT });
+      } else if (v.items.length) {
+        txt("이번 달 구독 결정을 모두 마쳤습니다.", 80, 1272, { size: 28, weight: 700, color: KEEP });
+      }
+      line(1310, INK, 2);
+      txt("GenRank.com 지수는 AI 6곳의 답변에 브랜드가 언급된 빈도를 센 값이며 품질·판매 순위가 아닙니다.", 80, 1348, { size: 19, weight: 500, color: INK2 });
+      txt("출처: GenRank.com · 내 구독 점검 · 만든 사람 김권이 (참가 번호 0252)", 80, 1382, { size: 19, weight: 600, color: INK2 });
+
+      c.toBlob(function (blob) {
+        if (!blob) { if (status) status.textContent = "결정 카드를 만들지 못했습니다. 다시 눌러 주세요."; return; }
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "내 구독 결정 카드 " + DATA.today + ".png";
+        document.body.appendChild(a); a.click(); a.remove();
+        if (previewWrap && previewImg) { previewImg.src = url; previewWrap.hidden = false; }
+        if (status) status.textContent = "이번 달 결정 카드 PNG를 저장했습니다. 아래 미리보기에서도 볼 수 있습니다.";
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      }, "image/png");
+    } catch (e) {
+      if (status) status.textContent = "결정 카드를 만드는 중 문제가 생겼습니다. 다시 눌러 주세요.";
+    }
+  }
+
+  // ---------------------------------------------------------------- 스냅샷 상태 (새 측정 주 확인)
+  var statusEl = document.getElementById("edition-status");
+  if (statusEl && window.fetch) {
+    fetch("/api/edition-status", { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        if (d.stale && d.latest_api_week) {
+          statusEl.classList.add("is-stale");
+          statusEl.textContent = "GenRank.com에 새 측정 주(" + d.latest_api_week + ")가 올라왔습니다. 이 화면은 " + d.edition_week + " 주 스냅샷이며, 다음 주간 갱신에 반영됩니다.";
+        } else if (d.live_checked) {
+          statusEl.textContent = "GenRank.com 최신 완료 주(" + d.latest_api_week + ")와 저장된 스냅샷(" + d.edition_week + ")이 같습니다 · 매주 일요일 04:00 KST 자동 갱신";
+        } else if (d.live_error) {
+          statusEl.textContent = "지금은 저장된 " + d.edition_week + " 주 스냅샷을 보여 드립니다 · GenRank.com 실시간 확인: " + d.live_error;
+        }
+      })
+      .catch(function () { /* 상태 줄은 없어도 화면은 그대로 동작한다 */ });
+  }
+})();

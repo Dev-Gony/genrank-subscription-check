@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="crumbs" aria-label="위치"><a href="/">오늘 밤의 점검</a><span>/</span><span aria-current="page">구독 16</span></nav>
+<header class="cat-hero">
+  <p class="kicker">구독 서비스 16종 · 측정 주 {{ week_start }} ({{ week_label }})</p>
+  <h1>구독 16종을 AI 6곳은 어떻게 부르나</h1>
+  <p class="lede">GenRank.com {{ week_start }} 주차 측정에서 각 구독 서비스가 어느 카테고리 몇 위이고, AI 6곳 중 몇 곳이 최근 4주 답변에 넣었는지 정리했습니다. 서비스 이름을 누르면 AI별 언급 횟수·순위 변화·대신 부르는 서비스·인용 출처를 볼 수 있습니다.</p>
+  <p class="source-line">출처: GenRank.com · {{ rank_disclaimer }}</p>
+</header>
+{% for g in groups %}
+<section class="sheet" aria-labelledby="g-{{ g.key }}">
+  <div class="sheet-head">
+    <span class="num">{{ '%02d'|format(loop.index) }}</span>
+    <h2 id="g-{{ g.key }}">{{ g.name }}</h2>
+  </div>
+  <table class="rank-table">
+    <thead><tr><th scope="col">서비스</th><th scope="col">카테고리 순위</th><th scope="col">AI 6곳 언급</th><th scope="col">기본 요금</th></tr></thead>
+    <tbody>
+      {% for c in cards if c.group == g.key %}
+      <tr>
+        <th scope="row"><a href="/s/{{ c.key }}/">{{ c.name }}</a></th>
+        <td>{{ c.category_name }} {{ c.rank }}위 <em class="delta">{{ c.delta|delta }}</em></td>
+        <td>{{ c.mentioned_by }}/{{ c.of_models }}곳 · {{ c.rate|pct }}</td>
+        <td>{{ c.price|won }}/월</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+<p class="back-line"><a href="/">← 오늘 밤의 점검</a> · <a href="/c/">카테고리 5곳</a></p>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="crumbs" aria-label="위치">
+  <a href="/">오늘 밤의 점검</a><span>/</span><a href="/c/">카테고리</a>
+  {% for c in qv.category_views %}<span>/</span><a href="{{ c.url }}">{{ c.name }}</a>{% endfor %}
+  <span>/</span><span aria-current="page">질문</span>
+</nav>
+
+<header class="q-hero">
+  <p class="kicker">AI 6곳에 실제로 물은 질문 · 측정 주 {{ qv.week_start }} ({{ week_label }}) · 방법론 v{{ qv.methodology_version }}</p>
+  <h1>“{{ qv.text }}”</h1>
+  <p class="lede">같은 질문을 GenRank.com이 AI 서비스 6곳에 묻고, 답변에 나온 서비스를 순서대로 정리했습니다. 아래 답변은 측정 당시 AI 응답 원문의 앞부분입니다.</p>
+  <p class="source-line">출처: <a href="{{ qv.genrank_url }}" target="_blank" rel="noopener">GenRank.com — 질문 전체 결과·답변·출처</a> · {{ rank_disclaimer }}</p>
+</header>
+
+{% if qv.preset_rows %}
+<section class="sheet" aria-labelledby="q-preset-title">
+  <div class="sheet-head">
+    <span class="num">01</span>
+    <h2 id="q-preset-title">이 질문에서 내 구독 16종이 불린 횟수</h2>
+    <span class="sheet-note">최근 4주 · AI 6곳</span>
+  </div>
+  <table class="src-table q-preset-table">
+    <thead><tr><th scope="col">구독</th><th scope="col">언급한 답변</th><th scope="col">AI 서비스</th><th scope="col">평균 순위</th></tr></thead>
+    <tbody>
+      {% for r in qv.preset_rows %}
+      {% if r.mentions > 0 %}
+      <tr><th scope="row"><a href="/s/{{ r.key }}/">{{ r.name }}</a></th><td>{{ r.mentions }}/{{ r.trials }} ({{ r.rate|pct }})</td><td>{{ r.named_by }}/6곳</td><td>{{ '%.1f'|format(r.mean_rank) if r.mean_rank else '—' }}</td></tr>
+      {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="fineprint">이 질문 하나에서 {{ qv.preset_rows|length }}개 구독 서비스가 4주 동안 어떤 AI의 답변에 들어갔는지 센 것입니다. 출처: GenRank.com</p>
+</section>
+{% endif %}
+
+<section class="sheet" id="answers" aria-labelledby="ans-title">
+  <div class="sheet-head">
+    <span class="num">02</span>
+    <h2 id="ans-title">AI 6곳의 답</h2>
+    <span class="sheet-note">{{ qv.week_start }} 주차</span>
+  </div>
+  <ol class="answer-list">
+    {% for m in qv.models %}
+    <li class="answer" data-model="{{ m.model_id }}">
+      <div class="answer-head">
+        <h3>{{ m.short }}</h3>
+        <span class="answer-full">{{ m.name }}{% if m.provider %} · {{ m.provider }}{% endif %}</span>
+        {% if m.status and m.status != 'ok' %}<span class="tag">{{ '응답 없음' if m.status == 'empty' else '측정 실패' }}</span>{% endif %}
+      </div>
+      {% if m.entities %}
+      <ol class="rank-inline" aria-label="{{ m.short }}의 추천 순서">
+        {% for e in m.entities[:8] %}
+        <li><span class="ri-rank">{{ e.rank }}</span>
+          <a href="{{ e.href }}" {% if e.external %}target="_blank" rel="noopener"{% endif %}>{{ e.name }}</a>
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+      {% if m.excerpt %}<blockquote class="excerpt">{{ m.excerpt }}</blockquote>{% endif %}
+      {% if m.citations %}
+      <p class="cite-line">인용: {% for c in m.citations[:4] %}<a href="{{ c.url }}" target="_blank" rel="noopener nofollow">{{ c.domain }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="fineprint">답변은 GenRank.com이 기록한 AI 응답 원문의 앞부분을 줄인 것입니다. 응답 전체와 인용 링크는 <a href="{{ qv.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 페이지</a>에서 볼 수 있습니다. 출처: GenRank.com</p>
+</section>
+
+<p class="back-line">{% for c in qv.category_views %}<a href="{{ c.url }}">← {{ c.name }} 순위</a> · {% endfor %}<a href="/#plan">내 구독표로 돌아가기</a></p>
+{% endblock %}

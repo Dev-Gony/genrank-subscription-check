@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="crumbs" aria-label="위치"><a href="/">오늘 밤의 점검</a><span>/</span><span aria-current="page">방법·출처</span></nav>
+<header class="cat-hero">
+  <p class="kicker">방법·출처·API·개인정보</p>
+  <h1>이 도구는 어떻게 데이터를 쓰나</h1>
+  <p class="lede">내 구독 점검은 매달 카드 결제일 전날 밤, 해지할지 말지 10분 안에 정하도록 만든 개인 도구입니다. 순위를 감상하는 화면이 아니라 <strong>오늘 밤의 결정</strong>을 돕는 화면이라, GenRank.com의 주간 측정값을 내 결제일·요금·결정과 겹쳐 씁니다.</p>
+  <p class="source-line">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
+</header>
+
+<section class="sheet" id="who">
+  <div class="sheet-head"><span class="num">01</span><h2>누가, 언제, 왜 여나</h2></div>
+  <p><strong>여는 순간:</strong> 월급 200만 원대·1인가구 30대 직장인이 매달 카드 결제일 전날 밤 10시, “내일 이거 빠져나가는데 이번 달은 진짜 볼까?” 싶을 때 엽니다.</p>
+  <p><strong>지금까지는:</strong> 카드 앱 명세서를 훑고, 해지할 서비스 이름을 하나씩 검색해 각자 해지 페이지를 찾아 들어갔습니다. 어느 서비스가 아깝고 어느 대안이 있는지는 감으로 정했습니다.</p>
+  <p><strong>이 도구로는:</strong> ① 결제일이 가까운 순서와 내일 빠져나갈 금액을 먼저 보고 ② 각 구독을 GenRank.com 이번 주 측정에서 AI 6곳이 얼마나 자주 부르는지·지난주와 순위가 어디인지·대신 부르는 서비스가 무엇인지 확인한 뒤 ③ 유지·해지·갈아타기를 눌러 아끼는 돈을 계산하고 ④ 결제일 전날 밤 10시 알림(.ics)을 캘린더에 박습니다.</p>
+  <p class="hint">GenRank.com의 순위·언급률은 AI 답변에 브랜드가 나온 빈도를 센 값입니다. 제품의 품질이나 판매 순위가 아닙니다. 최종 결정은 지난달 실제로 쓴 기록과 함께 내가 합니다.</p>
+</section>
+
+<section class="sheet" id="api">
+  <div class="sheet-head"><span class="num">02</span><h2>쓴 GenRank.com API v2 경로</h2><span class="sheet-note">전부 GET · 서버에서만 호출</span></div>
+  <table class="src-table">
+    <thead><tr><th scope="col">API 경로</th><th scope="col">응답 크기</th><th scope="col">화면에서 쓰는 곳</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>GET /categories/{key}/rankings</code></th><td>{{ stats.categories }}개 카테고리 × 50위</td><td>카테고리 순위, 지난주 순위와 순위 변화</td></tr>
+      <tr><th scope="row"><code>GET /categories/{key}/matrix</code></th><td>{{ stats.categories }}개 카테고리 · AI 6곳 × 최근 4주</td><td>구독별 AI별 언급 횟수(몇 번 중 몇 번)와 언급률</td></tr>
+      <tr><th scope="row"><code>GET /categories/{key}/questions</code></th><td>{{ stats.questions }}개 질문</td><td>카테고리 질문 목록과 질문 페이지 목록</td></tr>
+      <tr><th scope="row"><code>GET /categories/{key}/citations</code></th><td>{{ stats.categories }}개 카테고리 × 상위 10개 출처</td><td>카테고리별 자주 인용된 출처</td></tr>
+      <tr><th scope="row"><code>GET /entities/{slug}/overview</code></th><td>구독 {{ stats.presets }}종 + 서비스 본체 2종</td><td>구독별 순위 추이(4주), 함께 불린 서비스, 인용 출처, 질문, 설명</td></tr>
+      <tr><th scope="row"><code>GET /questions/{slug}/results</code></th><td>질문 {{ stats.questions }}개 × AI 6곳</td><td>질문별 AI 6곳 답변·추천 순서·인용 출처·구독별 언급 셀</td></tr>
+      <tr><th scope="row"><code>GET /models</code>, <code>GET /runs</code></th><td>측정 패널 {{ stats.models }}곳 · 최근 완료 주차</td><td>AI 서비스 이름·가중치, 최신 측정 주 확인</td></tr>
+    </tbody>
+  </table>
+  <p class="fineprint">API 문서: <a href="{{ genrank_api_docs }}" target="_blank" rel="noopener">{{ genrank_api_docs }}</a>. 모든 응답에는 출처 표기(<code>출처: GenRank.com</code>)가 붙습니다. 데이터 라이선스에 따라 지수를 전체 재배포·재판매하지 않으며, 화면에 필요한 요약·계산 결과만 보여 줍니다.</p>
+</section>
+
+<section class="sheet" id="calc">
+  <div class="sheet-head"><span class="num">03</span><h2>숫자는 이렇게 계산합니다</h2></div>
+  <ul class="how-list">
+    <li><strong>언급률</strong> — 최근 4주 동안 그 카테고리 질문에 대한 AI 6곳의 답변을 모두 센 값(시도 횟수) 중, 그 서비스를 부른 답변 수의 비율. 예: 넷플릭스 131 / 168 = 78%. <em>카테고리 질문 7개 × 6곳 × 4주 = 168번</em></li>
+    <li><strong>AI 6곳 중 N곳</strong> — 6개 AI 서비스 중 최근 4주 답변에서 그 서비스를 한 번이라도 부른 곳의 수.</li>
+    <li><strong>순위 변화</strong> — 이번 측정 주 순위와 지난 측정 주 순위의 차이(▲ = 상승, ▼ = 하락). 새로 들어온 경우 —.</li>
+    <li><strong>함께 불린 서비스</strong> — 그 서비스를 부른 같은 답변에 함께 나온 다른 서비스의 횟수. “대신 부를 수 있는 것들”의 근거로 씁니다.</li>
+    <li><strong>아끼는 돈</strong> — 해지로 고른 구독의 내가 입력한 월 요금 합계(연 = ×12). 갈아타기는 대안 서비스의 기본 요금과의 차액. 입력한 요금은 내가 고친 값이며 서비스의 공식 청구액과 다를 수 있습니다.</li>
+    <li><strong>결제일 계산</strong> — 입력한 결제일을 오늘 날짜와 비교해 다음 결제일·D-day·결제 전날 밤을 계산합니다. .ics 알림은 결제일 자정에 맞추고 2시간 전(전날 밤 10시) 울리게 합니다.</li>
+    <li><strong>가격 기본값</strong> — 2026년 12월 각 서비스 공개 요금을 바탕으로 한 기본값입니다. 결제 전에 공식 가격을 확인하고 내 결제 금액으로 고치세요. 앱스토어 결제는 웹보다 비쌀 수 있습니다.</li>
+  </ul>
+</section>
+
+<section class="sheet" id="fresh">
+  <div class="sheet-head"><span class="num">04</span><h2>저장·갱신</h2><span class="sheet-note">주간 측정 주에 맞춰</span></div>
+  <ul class="how-list">
+    <li><strong>저장:</strong> GenRank.com API 응답을 정제한 스냅샷을 <code>data/edition.json</code>에 저장해 두고, 화면은 이 스냅샷으로 서버에서 렌더링합니다(검색엔진·첫 HTML에 내용 포함).</li>
+    <li><strong>갱신:</strong> 매주 일요일 04:00 KST GitHub Actions가 <code>scripts/fetch_edition.py</code>를 실행해 새 측정 주의 스냅샷을 만들고, 바뀐 경우 커밋·배포합니다. 수동 실행도 가능합니다.</li>
+    <li><strong>실시간 확인:</strong> 서버는 <code>GET /runs</code>로 GenRank.com 최신 완료 주차를 확인해 스냅샷보다 새 주면 화면 아래에 알립니다(<code>GET /api/edition-status</code>). 응답은 ETag와 6시간 캐시로 재사용하고, API가 느리거나 실패하면 저장된 응답을 그대로 보여 줍니다.</li>
+    <li><strong>스냅샷 현재 상태:</strong> 측정 주 {{ week_start }} · 생성 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 질문 {{ stats.questions }}개 · 구독 {{ stats.presets }}종 · 카테고리 {{ stats.categories }}개</li>
+  </ul>
+  <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a></p>
+</section>
+
+<section class="sheet" id="privacy">
+  <div class="sheet-head"><span class="num">05</span><h2>개인정보와 개인 구독표</h2></div>
+  <ul class="how-list">
+    <li>로그인·회원가입이 없습니다. 이름·전화번호·카드 정보를 받지 않습니다.</li>
+    <li>내 구독표(서비스·요금·결제일·결정·메모·체크리스트)는 <strong>브라우저 localStorage</strong>에만 저장됩니다. 서버로 보내지 않습니다.</li>
+    <li>공유·북마크용 주소(<code>?p=…</code>)에는 구독표가 압축 없이 부호화되어 들어갑니다. 주소를 남에게 보내면 그 내용도 보입니다.</li>
+    <li>GenRank.com API 키는 서버 환경변수에만 있고 화면·저장소·브라우저에 나오지 않습니다.</li>
+  </ul>
+</section>
+
+<section class="sheet" id="tools">
+  <div class="sheet-head"><span class="num">06</span><h2>쓴 AI 도구와 남의 자료</h2></div>
+  <ul class="how-list">
+    <li><strong>AI 도구:</strong> 구현·문서·시연 영상 제작에 AI 비서 Pickle(Claude 기반)과 함께했습니다. 내레이션은 AI TTS를 사용했습니다(시연 영상 설명란에 기재).</li>
+    <li><strong>글꼴:</strong> Pretendard (SIL Open Font License 1.1), Noto Serif KR (SIL Open Font License 1.1) — 자체 호스팅.</li>
+    <li><strong>데이터:</strong> GenRank.com API v2 응답 (측정 주 {{ week_start }}, 방법론 v{{ methodology_version }}). 측정 방법론과 면책은 <a href="{{ genrank_methodology }}" target="_blank" rel="noopener">GenRank.com 방법론</a>을 따릅니다.</li>
+    <li><strong>코드:</strong> Flask·requests·Jinja 외 외부 프레임워크 없이 직접 작성했습니다.</li>
+  </ul>
+</section>
+
+<section class="sheet" id="maker">
+  <div class="sheet-head"><span class="num">07</span><h2>만든 사람</h2></div>
+  <p>월급 200만 원대 1인가구 30대 직장인 김권이입니다. 매달 카드값 빠져나가는 날 전날 밤이면 구독료가 아까워서 명세서를 훑곤 했습니다. 순위를 구경하는 화면보다 “이번 달 이건 유지, 이건 끊자”를 10분 안에 끝내 주는 화면이 필요해서 만들었습니다.</p>
+  <p>GenRank.com 공모전 2027 개발 트랙 출품작 (참가 번호 0252) · <a href="{{ genrank_contest }}" target="_blank" rel="noopener">공모전 안내</a></p>
+</section>
+
+<p class="back-line"><a href="/">← 오늘 밤의 점검</a> · <a href="/s/">구독 16종</a> · <a href="/c/">카테고리 5곳</a></p>
+{% endblock %}

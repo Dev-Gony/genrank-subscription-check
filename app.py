@@ -1,0 +1,404 @@
+"""내 구독 점검 — Flask 앱 (서버 렌더링, 모바일 우선).
+
+화면은 모두 첫 HTML에 내용이 들어간다(SSR). 개인 구독표(결제일·요금·결정)는
+URL의 `p` 파라미터(또는 브라우저 localStorage)로만 다뤄 서버에 저장하지 않는다.
+
+라우트
+  GET /                    오늘 밤의 점검 (내 구독표 · 결제 예고 · AI 6곳 언급)
+  GET /s/                  구독 16종 찾아보기
+  GET /s/<key>/            구독 상세 (AI별 언급, 순위 변화, 대안, 질문, 인용 출처)
+  GET /c/                  카테고리 목록
+  GET /c/<key>/            카테고리 순위·질문·출처
+  GET /q/<slug>/           질문별 AI 6곳 답변
+  GET /how/                방법·출처·API·개인정보
+  GET /calendar.ics        내 구독표 결제일 캘린더(.ics)
+  GET /api/edition-status  저장한 스냅샷 주차 + GenRank.com 최신 완료 주차
+  GET /sitemap.xml, /robots.txt, /healthz
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+from urllib.parse import quote
+
+from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template, request, url_for
+
+from genrank.client import AuthError, GenRankError, LiveGenRankClient
+from genrank.cache import CacheStore
+from genrank.config import (APP_NAME, APP_TAGLINE, ATTRIBUTION, BASE_DIR, CATEGORIES, CATEGORY_BY_KEY,
+                            CHECKLIST, GENRANK_API_DOCS, GENRANK_CONTEST, GENRANK_HOME, GENRANK_METHODOLOGY,
+                            GROUPS, MODEL_SHORT, PRESET_BY_ENTITY, PRESET_BY_KEY, PRESETS, RANK_DISCLAIMER,
+                            SEED_PLAN, SUB_CHECKS, Settings)
+from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full_ko, date_ko, decode_plan,
+                             delta_label, encode_plan, pct, seed_plan, trend_svg, won)
+
+BUILD_VERSION = "1.0.0"
+DATA_PATH = BASE_DIR / "data" / "edition.json"
+
+
+def load_edition(path: str | None = None) -> Edition:
+    p = path or str(DATA_PATH)
+    return Edition(json.loads(open(p, encoding="utf-8").read()))
+
+
+def create_app(settings: Settings | None = None, edition: Edition | None = None) -> Flask:
+    settings = settings or Settings.from_env()
+    edition = edition or load_edition()
+
+    app = Flask(
+        __name__,
+        template_folder=str(BASE_DIR / "templates"),
+        static_folder=str(BASE_DIR / "static"),
+        static_url_path="/static",
+    )
+    app.config["GENRANK_SETTINGS"] = settings
+    app.config["EDITION"] = edition
+    app.jinja_env.trim_blocks = True
+    app.jinja_env.lstrip_blocks = True
+
+    # -- Jinja 필터·전역 ------------------------------------------------------
+    app.jinja_env.filters["won"] = won
+    app.jinja_env.filters["pct"] = lambda x, d=0: pct(x, d)
+    app.jinja_env.filters["date_ko"] = date_ko
+    app.jinja_env.filters["delta"] = delta_label
+    app.jinja_env.globals["trend_svg"] = trend_svg
+
+    @app.context_processor
+    def inject_globals():
+        today = datetime.now(KST).date()
+        return {
+            "app_name": APP_NAME,
+            "app_tagline": APP_TAGLINE,
+            "attribution": ATTRIBUTION,
+            "genrank_home": GENRANK_HOME,
+            "genrank_contest": GENRANK_CONTEST,
+            "genrank_api_docs": GENRANK_API_DOCS,
+            "genrank_methodology": GENRANK_METHODOLOGY,
+            "rank_disclaimer": RANK_DISCLAIMER,
+            "edition": edition,
+            "week_start": edition.week_start,
+            "week_label": edition.week_label,
+            "week_range": edition.week_range,
+            "methodology_version": edition.methodology_version,
+            "models": edition.models,
+            "today": today,
+            "today_ko": date_full_ko(today),
+            "groups": GROUPS,
+            "presets": PRESETS,
+            "checklist": CHECKLIST,
+            "sub_checks": SUB_CHECKS,
+            "build_version": BUILD_VERSION,
+            "site_url": (request.url_root or "http://localhost:5000/").rstrip("/"),
+        }
+
+    def _today() -> date:
+        return datetime.now(KST).date()
+
+    def _plan_from_request() -> tuple[dict, bool]:
+        token = request.args.get("p")
+        plan = decode_plan(token)
+        if plan is None:
+            return seed_plan(), True
+        return plan, False
+
+    def _client_data(plan: dict, is_seed: bool, keys: list[str] | None = None) -> dict:
+        keys = keys or [p["key"] for p in PRESETS]
+        presets_data = {}
+        for k in keys:
+            ins = edition.insight(k)
+            presets_data[k] = {
+                "key": k, "name": ins["name"], "price": ins["price"], "day": PRESET_BY_KEY[k]["day"],
+                "group": ins["group"], "category_key": ins["primary"]["key"],
+                "category_name": ins["primary"]["name"],
+                "rank": ins["primary"]["rank"], "total": ins["primary"]["total"], "delta": ins["primary"]["delta"],
+                "rate": ins["matrix"]["rate"], "mentioned_by": ins["matrix"]["mentioned_by"],
+                "of_models": ins["matrix"]["of_models"],
+                "models": [{"short": m["short"], "mentions": m["mentions"], "trials": m["trials"], "pct": m["pct"]}
+                           for m in ins["matrix"]["models"]],
+                "alt_presets": [{"key": a["preset_key"], "name": a["name"], "price": PRESET_BY_KEY[a["preset_key"]]["price"]}
+                                for a in ins["alt_presets"]],
+                "url": f"/s/{k}/",
+                "price_note": ins.get("price_note"),
+            }
+        return {
+            "week_start": edition.week_start, "week_label": edition.week_label,
+            "attribution": ATTRIBUTION, "seed": is_seed, "today": _today().isoformat(),
+            "presets": presets_data, "plan": plan,
+            "checklist": CHECKLIST, "sub_checks": SUB_CHECKS,
+        }
+
+    def _meta(title: str, description: str, og: str, path: str, jsonld: dict | None = None, **extra):
+        return {
+            "title": title, "description": description,
+            "og_image": f"/static/img/og/{og}", "canonical_path": path, "jsonld": jsonld, **extra,
+        }
+
+    # ------------------------------------------------------------------ 홈
+    @app.get("/")
+    def home():
+        plan, is_seed = _plan_from_request()
+        today = _today()
+        view = build_plan_view(edition, plan, today)
+        encoded = encode_plan(plan)
+        client = _client_data(plan, is_seed)
+        title = "내 구독 점검 — 결제일 전날 밤 10분, 내일 빠져나갈 구독료 정리"
+        desc = ("결제일과 쓰는 구독을 넣으면 GenRank.com 이번 주 측정으로 AI 6곳이 그 서비스를 얼마나 자주 "
+                "답에 넣는지·지난주 대비 순위·대신 부르는 서비스를 보여 주고, 유지·해지·갈아타기 결정과 "
+                "결제일 캘린더(.ics)까지 한 화면에 정리합니다. 측정 주 "
+                f"{edition.week_start} · 출처: GenRank.com")
+        jsonld = {
+            "@context": "https://schema.org", "@type": "WebApplication",
+            "name": APP_NAME, "alternateName": "결제일 전날 밤 10분",
+            "url": request.url_root.rstrip("/") + "/",
+            "applicationCategory": "FinanceApplication", "operatingSystem": "Web",
+            "inLanguage": "ko-KR",
+            "description": desc,
+            "isBasedOn": {"@type": "Dataset", "name": "GenRank.com AI 추천 지수", "url": GENRANK_HOME},
+        }
+        known = {p["key"] for p in PRESETS}
+        present = {s["k"] for s in plan["s"]}
+        picker_groups = []
+        for g in GROUPS:
+            items = []
+            for p in PRESETS:
+                if p["group"] != g["key"]:
+                    continue
+                ins = edition.insight(p["key"])
+                items.append({
+                    "key": p["key"], "name": p["name"], "price": p["price"], "price_label": p.get("price_label"),
+                    "category_name": ins["primary"]["name"], "rank": ins["primary"]["rank"],
+                    "total": ins["primary"]["total"], "rate": ins["matrix"]["rate"],
+                    "checked": p["key"] in present,
+                })
+            picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
+        return render_template(
+            "home.html", page="home", plan=plan, plan_view=view, plan_token=encoded, is_seed=is_seed,
+            client_data=client, picker_groups=picker_groups,
+            meta=_meta(title, desc, "og-home.png", "/", jsonld),
+        )
+
+    # ------------------------------------------------------------------ 구독
+    @app.get("/s/")
+    def subs_index():
+        cards = edition.all_presets_summary()
+        title = f"구독 서비스 16종 — AI 6곳 언급률과 순위 | {APP_NAME}"
+        desc = ("넷플릭스·유튜브 프리미엄·티빙·멜론·쿠팡 와우·ChatGPT Plus 등 16개 구독 서비스가 "
+                f"GenRank.com 이번 주({edition.week_start}) 측정에서 AI 6곳의 답변에 얼마나 자주 나왔는지 한 눈에.")
+        return render_template("subs_index.html", page="subs", cards=cards, groups=GROUPS,
+                               meta=_meta(title, desc, "og-subs-index.png", "/s/"))
+
+    @app.get("/s/<path:key>/")
+    def sub_detail(key: str):
+        key = key.strip("/")
+        if key not in PRESET_BY_KEY:
+            p_by_entity = PRESET_BY_ENTITY.get(key)
+            if p_by_entity:
+                return redirect(url_for("sub_detail", key=p_by_entity["key"]), code=301)
+            abort(404)
+        ins = edition.insight(key)
+        plan, is_seed = _plan_from_request()
+        view = build_plan_view(edition, plan, _today())
+        # 주소에 구독표(?p=)가 없을 때는 예시 구독표를 내 구독표인 척 보여 주지 않는다 (app.js가 localStorage에서 채운다)
+        my_item = None if is_seed else next((x for x in view["rows"] if x["key"] == key), None)
+        preset = PRESET_BY_KEY[key]
+        p = ins["primary"]
+        rank_txt = f"{p['name']} {p['rank']}위" if p["rank"] else p["name"]
+        title = f"{ins['name']} 구독 점검 — {rank_txt} · AI 6곳 중 {ins['matrix']['mentioned_by']}곳 언급 | {APP_NAME}"
+        desc = (f"{ins['name']}을(를) 지금 끊을지 보기 전에: GenRank.com {edition.week_start} 주차 측정에서 "
+                f"AI 6곳 중 {ins['matrix']['mentioned_by']}곳이 최근 4주 답변에 넣었습니다(언급률 {pct(ins['matrix']['rate'])}). "
+                f"함께 불린 대안: {', '.join(a['name'] for a in ins['alt_presets'][:3]) or '—'}.")
+        jsonld = {
+            "@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{
+                "@type": "Question",
+                "name": f"{ins['name']}은 AI 6곳의 답변에 얼마나 자주 나오나요?",
+                "acceptedAnswer": {"@type": "Answer",
+                                   "text": f"GenRank.com {edition.week_start} 주차 측정 기준, {ins['name']}은(는) "
+                                           f"{p['name']} 카테고리 {p['rank']}위이고 AI 6곳 중 {ins['matrix']['mentioned_by']}곳이 "
+                                           f"최근 4주 답변에 넣었습니다. 전체 언급률은 {pct(ins['matrix']['rate'])}입니다."},
+            }],
+        }
+        return render_template("sub.html", page="subs", ins=ins, preset=preset, my_item=my_item,
+                               plan=plan, plan_token=encode_plan(plan), is_seed=is_seed,
+                               client_data=_client_data(plan, is_seed, [key]),
+                               meta=_meta(title, desc, f"og-sub-{key}.png", f"/s/{key}/", jsonld),
+                               related=ins.get("related"))
+
+    # ------------------------------------------------------------------ 카테고리
+    @app.get("/c/")
+    def cats_index():
+        cats = edition.category_list()
+        title = f"구독 카테고리 5곳 — AI 6곳 추천 순위 | {APP_NAME}"
+        desc = ("영상 스트리밍·음악 스트리밍·멤버십·전자책·AI 어시스턴트 5개 카테고리의 GenRank.com "
+                f"이번 주({edition.week_start}) 순위와 질문을 모았습니다.")
+        return render_template("cats_index.html", page="cats", cats=cats,
+                               meta=_meta(title, desc, "og-cats-index.png", "/c/"))
+
+    @app.get("/c/<path:key>/")
+    def cat_detail(key: str):
+        key = key.strip("/")
+        cv = edition.category_view(key)
+        if not cv:
+            abort(404)
+        title = f"{cv['name']} AI 추천 순위 — {cv['week_start']} 주차 | {APP_NAME}"
+        top = cv["rankings_top"][:3]
+        desc = (f"{cv['name']} GenRank.com {cv['week_start']} 주차 순위. 1위 {top[0]['name'] if top else '—'}, "
+                f"2위 {top[1]['name'] if len(top) > 1 else '—'}, 3위 {top[2]['name'] if len(top) > 2 else '—'}. "
+                f"질문 {cv['question_count']}개에 대한 AI 6곳의 답변을 정리했습니다. 출처: GenRank.com")
+        return render_template("cat.html", page="cats", cv=cv, cat_cfg=CATEGORY_BY_KEY[key],
+                               meta=_meta(title, desc, f"og-cat-{key}.png", f"/c/{key}/"))
+
+    # ------------------------------------------------------------------ 질문
+    @app.get("/q/<path:slug>/")
+    def question_detail(slug: str):
+        slug = slug.strip("/")
+        qv = edition.question_view(slug)
+        if not qv:
+            abort(404)
+        title = f"“{qv['text']}” — AI 6곳의 답변 | {APP_NAME}"
+        top_names = []
+        for m in qv["models"]:
+            if m["entities"]:
+                top_names.append(m["entities"][0]["name"])
+        desc = (f"GenRank.com {qv['week_start']} 주차 측정: “{qv['text']}”에 대해 AI 6곳이 부른 1순위 — "
+                f"{', '.join(dict.fromkeys(top_names)) or '—'}. 구독 서비스별 언급 횟수와 인용 출처를 정리했습니다.")
+        return render_template("question.html", page="cats", qv=qv,
+                               meta=_meta(title, desc, f"og-q-{slug}.png", f"/q/{slug}/"))
+
+    # ------------------------------------------------------------------ 방법·출처
+    @app.get("/how/")
+    def how():
+        title = f"방법·출처·API — {APP_NAME}"
+        desc = ("내 구독 점검은 GenRank.com API v2의 주간 측정값(측정 주 "
+                f"{edition.week_start}, 방법론 v{edition.methodology_version})을 서버에서 읽어 씁니다. 쓰는 API 경로, "
+                "계산 방식, 개인정보 처리, 만든 사람을 밝힙니다.")
+        stats = {
+            "presets": len(PRESETS), "categories": len(CATEGORIES), "questions": len(edition.questions),
+            "models": len(edition.models), "generated_at": edition.generated_at,
+            "runs": edition.runs,
+        }
+        return render_template("how.html", page="how", stats=stats,
+                               meta=_meta(title, desc, "og-how.png", "/how/"))
+
+    # ------------------------------------------------------------------ ICS
+    @app.get("/calendar.ics")
+    def calendar_ics():
+        plan, _ = _plan_from_request()
+        today = _today()
+        view = build_plan_view(edition, plan, today)
+        only = request.args.get("only")
+        if only:
+            view = {**view, "rows": [x for x in view["rows"] if x["key"] == only or x["id"] == only]}
+        site_url = (request.url_root or "http://localhost:5000/").rstrip("/")
+        body = build_ics(edition, view, site_url, today)
+        resp = Response(body, mimetype="text/calendar; charset=utf-8")
+        fname = f"nae-gudok-{only}.ics" if only else "nae-gudok-calendar.ics"
+        resp.headers["Content-Disposition"] = f'attachment; filename="{fname}"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ------------------------------------------------------------------ API
+    @app.get("/api/edition-status")
+    def edition_status():
+        out = {
+            "edition_week": edition.week_start,
+            "edition_week_label": edition.week_label,
+            "edition_generated_at": edition.generated_at,
+            "edition_methodology_version": edition.methodology_version,
+            "latest_api_week": None,
+            "stale": False,
+            "source": "snapshot",
+            "live_checked": False,
+        }
+        if settings.has_key:
+            try:
+                client = LiveGenRankClient(settings.api_key, settings.api_base,
+                                           CacheStore(settings.cache_dir), timeout=settings.timeout)
+                runs = client.runs().data
+                completed = [r for r in runs.get("runs", [])
+                             if r.get("scope") == "national" and r.get("language") in ("ko", None)
+                             and r.get("status") == "completed" and r.get("week_start")]
+                completed.sort(key=lambda r: r["week_start"], reverse=True)
+                if completed:
+                    out["latest_api_week"] = completed[0]["week_start"]
+                    out["stale"] = completed[0]["week_start"] > edition.week_start
+                    out["live_checked"] = True
+                    out["source"] = "api"
+            except AuthError:
+                out["live_error"] = "GenRank.com API 키가 서버에 설정되지 않았거나 만료됐어요."
+            except GenRankError as exc:
+                out["live_error"] = exc.message
+            except Exception:
+                out["live_error"] = "GenRank.com API에 연결하지 못했어요."
+        out["refresh_policy"] = "매주 일요일 04:00 KST GitHub Actions가 새 주 측정을 받아 에디션을 다시 만듭니다."
+        resp = make_response(jsonify(out))
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    @app.get("/healthz")
+    def healthz():
+        return jsonify({"ok": True, "app": APP_NAME, "version": BUILD_VERSION,
+                        "week_start": edition.week_start, "entities": len(edition.entities),
+                        "questions": len(edition.questions)})
+
+    # ------------------------------------------------------------------ SEO
+    @app.get("/robots.txt")
+    def robots():
+        body = ("User-agent: *\nAllow: /\n\n"
+                f"Sitemap: {(request.url_root or 'http://localhost:5000/').rstrip('/')}/sitemap.xml\n")
+        return Response(body, mimetype="text/plain; charset=utf-8")
+
+    @app.get("/sitemap.xml")
+    def sitemap():
+        base = (request.url_root or "http://localhost:5000/").rstrip("/")
+        lastmod = edition.generated_date.isoformat()
+        urls = [("/", "1.0", "daily"), ("/how/", "0.6", "monthly"), ("/s/", "0.8", "weekly"),
+                ("/c/", "0.8", "weekly")]
+        urls += [(f"/s/{p['key']}/", "0.9", "weekly") for p in PRESETS]
+        urls += [(f"/c/{k}/", "0.8", "weekly") for k in edition.categories]
+        urls += [(f"/q/{slug}/", "0.7", "weekly") for slug in edition.questions]
+        parts = ['<?xml version="1.0" encoding="UTF-8"?>',
+                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+        for path, prio, freq in urls:
+            parts.append(f"  <url><loc>{base}{path}</loc><lastmod>{lastmod}</lastmod>"
+                         f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>")
+        parts.append("</urlset>")
+        return Response("\n".join(parts), mimetype="application/xml; charset=utf-8")
+
+    # ------------------------------------------------------------------ 오류
+    @app.errorhandler(404)
+    def not_found(e):
+        return render_template("404.html", page="error",
+                               meta=_meta(f"페이지를 찾지 못했습니다 — {APP_NAME}",
+                                          "찾는 구독 서비스·카테고리·질문이 이 사이트에 없습니다. 구독 16종 목록에서 다시 찾아보세요.",
+                                          "og-home.png", request.path)), 404
+
+    @app.errorhandler(500)
+    def server_error(e):
+        return render_template("error.html", page="error",
+                               meta=_meta(f"잠시 문제가 생겼습니다 — {APP_NAME}",
+                                          "화면을 만드는 중 문제가 생겼습니다. 잠시 뒤 다시 열어 주세요.",
+                                          "og-home.png", request.path)), 500
+
+    @app.template_filter("urlencode")
+    def _urlencode(s):
+        return quote(str(s), safe="")
+
+    return app
+
+
+_APP = None
+
+
+def get_app() -> Flask:
+    """프로세스당 한 번만 앱을 만든다 (Vercel 진입점 api/index.py 와 gunicorn 이 함께 쓴다)."""
+    global _APP
+    if _APP is None:
+        _APP = create_app()
+    return _APP
+
+
+app = get_app() if (BASE_DIR / "data" / "edition.json").is_file() else None
+
+if __name__ == "__main__":
+    get_app().run(host="127.0.0.1", port=5000, debug=True)

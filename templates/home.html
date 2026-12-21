@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="kicker">결제일 전날 밤 10분</p>
+  <h1>내일 빠져나갈 구독료,<br>오늘 밤 10분 안에 정리합니다.</h1>
+  <p class="lede">매달 카드값이 빠져나가기 전날 밤, 쓰는 구독과 결제일·요금을 넣으면 <strong>GenRank.com</strong>의 이번 주 측정으로 AI 6곳이 그 서비스를 얼마나 자주 답에 넣는지, 지난주와 순위가 어디인지, 대신 부르는 서비스가 무엇인지 보여 줍니다. 그 화면에서 유지·해지·갈아타기를 정하고 결제일 전날 밤을 캘린더에 박아 드립니다.</p>
+  <p class="hero-stamp"><span>측정 주 {{ week_start }} ({{ week_label }})</span><span>방법론 v{{ methodology_version }}</span><span>질문 {{ edition.questions|length }}개 · 구독 {{ presets|length }}종</span><span>출처: GenRank.com</span></p>
+</section>
+
+<section class="sheet" id="tonight" aria-labelledby="tonight-title">
+  <div class="sheet-head">
+    <span class="num">01</span>
+    <h2 id="tonight-title">오늘 밤의 결제 예고</h2>
+    <span class="sheet-note">내일 아침 카드에 찍힐 금액부터</span>
+  </div>
+
+  <div id="tonight-callout" class="callout" aria-live="polite">
+    {% if plan_view.tomorrow %}
+      {% set t = plan_view.tomorrow[0] %}
+      <p class="callout-big"><span class="stamp stamp-urgent">{{ t.dday_label }}</span> {{ t.charge_label }} 아침 <strong>{{ t.price|won }}</strong>이 빠져나갑니다 — {{ t.name }}</p>
+      <p class="callout-sub">오늘 밤 10시가 해지·유지의 마지막 결정 시간입니다. 아래에서 유지·해지·갈아타기를 고르면 이번 달 아끼는 돈이 바로 계산됩니다.</p>
+    {% elif plan_view.today_items %}
+      {% set t = plan_view.today_items[0] %}
+      <p class="callout-big"><span class="stamp stamp-urgent">오늘</span> {{ t.name }} <strong>{{ t.price|won }}</strong>이 오늘 결제일입니다.</p>
+      <p class="callout-sub">이미 빠져나갔다면 다음 달 결제일({{ t.charge_label }}) 밤을 미리 잡아 두세요. 아직이라면 지금이 마지막입니다.</p>
+    {% elif plan_view.next_item %}
+      {% set t = plan_view.next_item %}
+      <p class="callout-big"><span class="stamp">{{ t.dday_label }}</span> 다음 결제는 {{ t.charge_label }} {{ t.name }} <strong>{{ t.price|won }}</strong>입니다.</p>
+      <p class="callout-sub">결제 전날 밤은 {{ t.night_label }}입니다. 그 밤에 다시 열어 유지·해지·갈아타기를 정하면 됩니다.</p>
+    {% else %}
+      <p class="callout-big">구독표가 비어 있습니다. 아래에서 쓰는 구독을 골라 주세요.</p>
+    {% endif %}
+  </div>
+
+  <ol id="due-list" class="due-list">
+    {% for it in plan_view.rows %}
+    <li class="due-row urgency-{{ it.urgency }}" data-id="{{ it.id }}">
+      <div class="due-when">
+        <span class="dday">{{ it.dday_label }}</span>
+        <span class="due-date">{{ it.charge_label }}</span>
+        <span class="due-night">{{ it.night_label }}</span>
+      </div>
+      <div class="due-main">
+        {% if it.url %}<a class="due-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>{% else %}<span class="due-name">{{ it.name }}</span>{% endif %}
+        {% if it.has_insight %}
+        <span class="due-meta">{{ it.category_name }} {{ it.rank }}위{% if it.rank_delta is not none %} · {% if it.rank_delta > 0 %}▲{{ it.rank_delta }}{% elif it.rank_delta < 0 %}▼{{ it.rank_delta|abs }}{% else %}순위 그대로{% endif %}{% endif %} · AI 6곳 중 {{ it.mentioned_by }}곳 언급 ({{ it.rate|pct }})</span>
+        {% else %}
+        <span class="due-meta">직접 추가한 구독 · GenRank.com 색인 밖</span>
+        {% endif %}
+      </div>
+      <div class="due-amount">{{ it.price|won }}</div>
+      <div class="seg" role="group" aria-label="{{ it.name }} 이번 달 결정">
+        <button type="button" data-act="decide" data-id="{{ it.id }}" data-v="keep" aria-pressed="{{ 'true' if it.decision == 'keep' else 'false' }}">유지</button>
+        <button type="button" data-act="decide" data-id="{{ it.id }}" data-v="cancel" aria-pressed="{{ 'true' if it.decision == 'cancel' else 'false' }}">해지</button>
+        <button type="button" data-act="decide" data-id="{{ it.id }}" data-v="swap" aria-pressed="{{ 'true' if it.decision == 'swap' else 'false' }}">갈아타기</button>
+      </div>
+      {% if it.decision == 'swap' and it.alt_presets %}
+      <div class="swap-row">
+        <label>갈아탈 서비스
+          <select data-act="target" data-id="{{ it.id }}">
+            {% for a in it.alt_presets %}
+            <option value="{{ a.key }}" {% if it.target and it.target.key == a.key %}selected{% endif %}>{{ a.name }} ({{ a.price|won }})</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+
+  <dl id="ledger" class="ledger" aria-live="polite">
+    <div><dt>이번 달 총 결제 예정</dt><dd id="ledger-total">{{ plan_view.monthly_total|won }}</dd></div>
+    <div><dt>해지로 아끼는 돈</dt><dd id="ledger-saved">월 {{ plan_view.saved_total|won }} <span class="ledger-sub">· 연 {{ plan_view.saved_yearly|won }}</span></dd></div>
+    <div><dt>확정 유지 / 아직 미정</dt><dd id="ledger-kept">{{ plan_view.kept|won }} <span class="ledger-sub">/ {{ plan_view.pending|won }} ({{ plan_view.counts[''] }}개 미정)</span></dd></div>
+  </dl>
+  <p class="fineprint">결제일은 예시값입니다. 아래 <a href="#plan">02 내 구독표</a>에서 실제 카드 명세서의 결제일·요금으로 고치면 D-day와 아끼는 돈이 바로 바뀝니다.</p>
+</section>
+
+<section class="sheet" id="plan" aria-labelledby="plan-title">
+  <div class="sheet-head">
+    <span class="num">02</span>
+    <h2 id="plan-title">내 구독표</h2>
+    <span class="sheet-note">요금·결제일은 내 카드 명세서에 맞게</span>
+  </div>
+  <p class="hint">바꾼 값은 이 브라우저에만 저장됩니다. 로그인도 없고, 서버에 개인 구독표를 보내지 않습니다. 주소를 복사해 다른 기기에서 열면 같은 구독표가 그대로 열립니다.</p>
+
+  <ol id="plan-editor" class="plan-editor">
+    {% for it in plan_view.rows %}
+    <li class="plan-row" data-id="{{ it.id }}">
+      {% if it.url %}<a class="plan-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>{% else %}<span class="plan-name">{{ it.name }}</span>{% endif %}
+      <label class="plan-field"><span>월 요금</span><input type="number" inputmode="numeric" min="0" step="100" value="{{ it.price }}" data-act="price" data-id="{{ it.id }}" aria-label="{{ it.name }} 월 요금"> 원</label>
+      <label class="plan-field"><span>결제일</span><select data-act="day" data-id="{{ it.id }}" aria-label="{{ it.name }} 결제일">
+        {% for d in range(1, 32) %}<option value="{{ d }}" {% if d == it.day %}selected{% endif %}>{{ d }}일</option>{% endfor %}
+      </select></label>
+      <button type="button" class="row-remove" data-act="remove" data-id="{{ it.id }}" aria-label="{{ it.name }} 구독표에서 빼기">빼기</button>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div id="overlaps" class="overlaps" aria-live="polite">
+    {% for o in plan_view.overlaps %}
+    <div class="overlap">
+      <p class="overlap-title">{{ o.title }}</p>
+      <p class="overlap-body">{{ o.body }}{% if o.price_note %} {{ o.price_note }}{% endif %}{% if o.category_url %} <a href="{{ o.category_url }}">이 카테고리 순위 보기</a>{% endif %}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <details id="picker" class="picker">
+    <summary>구독 추가하기 <span class="picker-count">16종 프리셋 · 직접 입력</span></summary>
+    <div class="picker-groups">
+      {% for g in picker_groups %}
+      <div class="picker-group">
+        <h3>{{ g.name }}</h3>
+        <ul>
+          {% for p in g['items'] %}
+          <li>
+            <label class="pick">
+              <input type="checkbox" data-act="toggle" data-key="{{ p.key }}" {% if p.checked %}checked{% endif %}>
+              <span class="pick-name">{{ p.name }}</span>
+              <span class="pick-meta">{{ p.price|won }}/월 · {{ p.category_name }} {{ p.rank }}위 · AI 6곳 중 {{ p.mentioned_by }}곳</span>
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+    <form id="custom-form" class="custom-form" autocomplete="off">
+      <h3>목록에 없는 구독 직접 입력</h3>
+      <label>이름 <input type="text" name="name" maxlength="40" placeholder="예: 클래스101" required></label>
+      <label>월 요금 <input type="number" name="price" min="0" step="100" placeholder="9900" required> 원</label>
+      <label>결제일 <select name="day">{% for d in range(1, 32) %}<option value="{{ d }}">{{ d }}일</option>{% endfor %}</select></label>
+      <button type="submit" class="btn">추가</button>
+      <p class="hint">직접 입력한 구독은 GenRank.com 색인 밖이라 AI 언급 분석은 붙지 않지만, 결제일 계산·캘린더·결정 카드에는 들어갑니다.</p>
+    </form>
+  </details>
+</section>
+
+<section class="sheet" id="ai" aria-labelledby="ai-title">
+  <div class="sheet-head">
+    <span class="num">03</span>
+    <h2 id="ai-title">이번 주 AI 6곳의 호명</h2>
+    <span class="sheet-note">GenRank.com {{ week_start }} 주차 · 최근 4주</span>
+  </div>
+  <p class="note">세로 막대는 AI 서비스별로 같은 카테고리 질문에 대한 답변 중 그 서비스를 넣은 비율입니다. 오른쪽 숫자는 답변 <strong>몇 번 중 몇 번</strong> 나왔는지(<strong>언급 횟수/시도 횟수</strong>)입니다. {{ rank_disclaimer }}</p>
+  <ol id="ai-thermo" class="thermo-list">
+    {% for it in plan_view.rows %}{% if it.has_insight %}
+    <li class="thermo" data-id="{{ it.id }}">
+      <div class="thermo-head">
+        <a class="thermo-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>
+        <span class="thermo-rank">{{ it.category_name }} <strong>{{ it.rank }}위</strong>{% if it.rank_delta is not none %} · {% if it.rank_delta > 0 %}▲{{ it.rank_delta }}{% elif it.rank_delta < 0 %}▼{{ it.rank_delta|abs }}{% else %}지난주와 그대로{% endif %}{% endif %}</span>
+      </div>
+      <div class="thermo-body">
+        <p class="thermo-rate"><strong>{{ it.rate|pct }}</strong> <span>AI 6곳 중 {{ it.mentioned_by }}곳이 답변에 넣음</span></p>
+        <ol class="six-bars" aria-label="{{ it.name }} AI별 언급률">
+          {% for m in it.models %}
+          <li><span class="sb-track"><i style="height: {{ (m.pct * 100)|round(0, 'floor')|int }}%"></i></span><span class="sb-val">{{ m.mentions }}/{{ m.trials }}</span><span class="sb-name">{{ m.short }}</span></li>
+          {% endfor %}
+        </ol>
+        {% if it.alt_names %}<p class="thermo-alt">함께 불린 대안: {% for a in it.alt_presets %}<a href="/s/{{ a.key }}/{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ a.name }}</a>{{ ', ' if not loop.last else '' }}{% endfor %}</p>{% endif %}
+      </div>
+      <a class="thermo-more" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">자세히 — 인용 출처·질문 보기 →</a>
+    </li>
+    {% endif %}{% endfor %}
+  </ol>
+</section>
+
+<section class="sheet" id="checklist" aria-labelledby="check-title">
+  <div class="sheet-head">
+    <span class="num">04</span>
+    <h2 id="check-title">결제 전 10분 체크리스트</h2>
+    <span class="sheet-note" id="check-progress">{{ plan_view.checks|length }}/{{ checklist|length }}</span>
+  </div>
+  <ul class="checklist" id="checklist-list">
+    {% for c in checklist %}
+    <li>
+      <label class="check">
+        <input type="checkbox" data-act="check" data-key="{{ c.key }}" {% if plan_view.checks.get(c.key) %}checked{% endif %}>
+        <span class="check-body"><strong>{{ c.title }}</strong><span>{{ c.hint }}</span></span>
+      </label>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="actions">
+    <a class="btn btn-primary" id="ics-link" href="/calendar.ics?p={{ plan_token }}" download>결제일 전날 밤 캘린더(.ics) 받기</a>
+    <button type="button" class="btn" id="card-btn">이번 달 결정 카드 PNG 저장</button>
+    <button type="button" class="btn btn-ghost" id="copy-link">내 구독표 링크 복사</button>
+  </div>
+  <p class="hint" id="action-status" aria-live="polite"></p>
+  <div class="card-preview" id="card-preview" hidden><img alt="이번 달 구독 결정 카드 미리보기"></div>
+  <p class="fineprint">.ics 파일을 아이폰·안드로이드·네이버 캘린더 앱에서 열면 결제일 전날 밤 10시에 알림이 울립니다. 결정 카드 PNG에는 이번 달 결정과 아끼는 돈, GenRank.com 측정 주가 들어갑니다.</p>
+</section>
+
+<section class="sheet explore" id="explore" aria-labelledby="explore-title">
+  <div class="sheet-head">
+    <span class="num">05</span>
+    <h2 id="explore-title">이번 주 순위에서 더 보기</h2>
+  </div>
+  <div class="explore-cols">
+    <div>
+      <h3>구독 카테고리 5곳</h3>
+      <ul class="link-list">
+        {% for c in edition.category_list() %}
+        <li><a href="/c/{{ c.key }}/"><strong>{{ c.name }}</strong></a><span>{{ c.question_count }}개 질문 · {{ c.top[0].name if c.top else '—' }} 1위</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>구독 서비스 16종</h3>
+      <ul class="link-list link-list-2col">
+        {% for p in presets %}
+        <li><a href="/s/{{ p.key }}/{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ p.name }}</a><span>{{ p.price_label }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="more-link"><a href="/how/">이 도구가 데이터를 쓰는 방법과 출처 →</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script id="app-data" type="application/json">{{ client_data | tojson }}</script>
+<script src="/static/app.js?v={{ build_version }}" defer></script>
+{% endblock %}
