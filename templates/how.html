@@ -54,7 +54,7 @@
     <li><strong>실시간 확인:</strong> 서버는 <code>GET /runs</code>로 GenRank.com 최신 완료 주차를 확인해 스냅샷보다 새 주면 화면 아래에 알립니다(<code>GET /api/edition-status</code>). 응답은 ETag와 6시간 캐시로 재사용하고, API가 느리거나 실패하면 저장된 응답을 그대로 보여 줍니다.</li>
     <li><strong>스냅샷 현재 상태:</strong> 측정 주 {{ week_start }} · 생성 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 질문 {{ stats.questions }}개 · 구독 {{ stats.presets }}종 · 카테고리 {{ stats.categories }}개</li>
   </ul>
-  <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a></p>
+  <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a> · <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 보기 (YouTube) →</a></p>
 </section>
 
 <section class="sheet" id="privacy">

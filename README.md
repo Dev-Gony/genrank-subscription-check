@@ -5,6 +5,7 @@
 
 - 배포 주소: https://nae-gudok-jeomgeom.vercel.app
 - GitHub: https://github.com/Dev-Gony/genrank-subscription-check
+- 시연 영상: https://youtu.be/k7LPO8kJQEo (2:14 · YouTube 「얼레리클레릭」 공개 · AI TTS 내레이션)
 - 측정 주: **2026-12-20 (2026-52주)** · 방법론 v7.2 · AI 서비스 6곳(GPT-6 Luna · Naver AI Briefing · Claude Haiku 5.5 · Gemini 3.5 Flash-Lite · Google AI Overviews · Naver AI Tab)
 
 ---
@@ -167,6 +168,8 @@ entry_a/
 │  ├─ fetch_edition.py       API → data/edition.json
 │  ├─ make_og.py             페이지별 OG PNG
 │  ├─ deploy_vercel.py       Vercel REST API 배포 (토큰은 환경변수)
+│  ├─ subset_fonts.py        제목용 Noto Serif KR 서브셋 생성
+│  ├─ record_demo.py         시연 영상 녹화(Playwright) + 내레이션(edge-tts) + 합성(ffmpeg)
 │  ├─ screenshot.py          Playwright 스크린샷·콘솔 오류 점검
 │  └─ e2e_check.py           Playwright 동작 점검(결정·계산·.ics·PNG·저장)
 ├─ tests/test_app.py         pytest 25개
