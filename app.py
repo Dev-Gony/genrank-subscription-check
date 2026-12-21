@@ -30,7 +30,7 @@ from genrank.config import (APP_NAME, APP_TAGLINE, ATTRIBUTION, BASE_DIR, CATEGO
                             GROUPS, MODEL_SHORT, PRESET_BY_ENTITY, PRESET_BY_KEY, PRESETS, RANK_DISCLAIMER,
                             SEED_PLAN, SUB_CHECKS, Settings)
 from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full_ko, date_ko, decode_plan,
-                             delta_label, encode_plan, pct, seed_plan, trend_svg, won)
+                             delta_label, encode_plan, josa, pct, seed_plan, trend_svg, won)
 
 BUILD_VERSION = "1.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
@@ -62,6 +62,10 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     app.jinja_env.filters["date_ko"] = date_ko
     app.jinja_env.filters["delta"] = delta_label
     app.jinja_env.globals["trend_svg"] = trend_svg
+    app.jinja_env.globals["eul"] = lambda w: josa(w, "eul")
+    app.jinja_env.globals["eun"] = lambda w: josa(w, "eun")
+    app.jinja_env.globals["iga"] = lambda w: josa(w, "i")
+    app.jinja_env.globals["gwa"] = lambda w: josa(w, "gwa")
 
     @app.context_processor
     def inject_globals():
@@ -204,7 +208,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         p = ins["primary"]
         rank_txt = f"{p['name']} {p['rank']}위" if p["rank"] else p["name"]
         title = f"{ins['name']} 구독 점검 — {rank_txt} · AI 6곳 중 {ins['matrix']['mentioned_by']}곳 언급 | {APP_NAME}"
-        desc = (f"{ins['name']}을(를) 지금 끊을지 보기 전에: GenRank.com {edition.week_start} 주차 측정에서 "
+        desc = (f"{josa(ins['name'], 'eul')} 지금 끊을지 보기 전에: GenRank.com {edition.week_start} 주차 측정에서 "
                 f"AI 6곳 중 {ins['matrix']['mentioned_by']}곳이 최근 4주 답변에 넣었습니다(언급률 {pct(ins['matrix']['rate'])}). "
                 f"함께 불린 대안: {', '.join(a['name'] for a in ins['alt_presets'][:3]) or '—'}.")
         jsonld = {
@@ -213,7 +217,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 "@type": "Question",
                 "name": f"{ins['name']}은 AI 6곳의 답변에 얼마나 자주 나오나요?",
                 "acceptedAnswer": {"@type": "Answer",
-                                   "text": f"GenRank.com {edition.week_start} 주차 측정 기준, {ins['name']}은(는) "
+                                   "text": f"GenRank.com {edition.week_start} 주차 측정 기준, {josa(ins['name'], 'eun')} "
                                            f"{p['name']} 카테고리 {p['rank']}위이고 AI 6곳 중 {ins['matrix']['mentioned_by']}곳이 "
                                            f"최근 4주 답변에 넣었습니다. 전체 언급률은 {pct(ins['matrix']['rate'])}입니다."},
             }],

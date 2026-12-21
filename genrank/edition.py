@@ -40,6 +40,30 @@ def pct(x: float | None, digits: int = 0) -> str:
     return f"{v:.{digits}f}%"
 
 
+def has_batchim(word: str) -> bool:
+    """마지막 글자에 받침이 있는지 (한글·숫자·라틴 문자 근사)."""
+    if not word:
+        return False
+    ch = str(word).strip()[-1]
+    o = ord(ch)
+    if 0xAC00 <= o <= 0xD7A3:
+        return (o - 0xAC00) % 28 != 0
+    if ch.isdigit():
+        return ch in "013678"
+    if ch.isalpha():
+        if str(word).strip().upper().endswith(("GPT", "PLUS")):
+            return False  # '챗지피티', '플러스'로 읽어 받침이 없다
+        return ch.lower() not in "aeiouy"
+    return False
+
+
+def josa(word: str, kind: str) -> str:
+    """조사를 알맞은 모양으로 붙인다: eul(을/를), eun(은/는), i(이/가), gwa(과/와), ro(으로/로)."""
+    pairs = {"eul": ("을", "를"), "eun": ("은", "는"), "i": ("이", "가"), "gwa": ("과", "와"), "ro": ("으로", "로")}
+    a, b = pairs[kind]
+    return f"{word}{a if has_batchim(word) else b}"
+
+
 def date_ko(d: date) -> str:
     return f"{d.month}월 {d.day}일 ({WEEKDAYS[d.weekday()]})"
 
@@ -707,7 +731,7 @@ def _overlap_price_note(keys: list[str], items: list[dict]) -> str | None:
             return f"쿠팡플레이 {won(prices.get('coupang-play'))}은 와우 멤버십에 이미 들어 있습니다."
         if "youtube-premium" in keys:
             other = b if a == "youtube-premium" else a
-            return f"유튜브 프리미엄 {won(prices.get('youtube-premium'))}에 유튜브 뮤직이 포함됩니다. {PRESET_BY_KEY[other]['name']} {won(prices.get(other))}을(를) 빼면 한 달에 {won(prices.get(other))}을 아낍니다."
+            return f"유튜브 프리미엄 {won(prices.get('youtube-premium'))}에 유튜브 뮤직이 포함됩니다. {josa(PRESET_BY_KEY[other]['name'] + ' ' + won(prices.get(other)), 'eul')} 빼면 한 달에 {won(prices.get(other))}을 아낍니다."
     return None
 
 

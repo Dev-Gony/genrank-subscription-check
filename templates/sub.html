@@ -56,7 +56,7 @@
     <span class="sheet-note">최근 4주 · {{ p.name }} 질문 {{ p.question_count }}개</span>
   </div>
   <table class="ai-table">
-    <caption class="sr-only">{{ ins.name }}을(를) AI 서비스별로 언급한 답변 수</caption>
+    <caption class="sr-only">{{ eul(ins.name) }} AI 서비스별로 언급한 답변 수</caption>
     <thead><tr><th scope="col">AI 서비스</th><th scope="col">언급한 답변</th><th scope="col">비율</th></tr></thead>
     <tbody>
       {% for m in ins.matrix.models %}
@@ -109,7 +109,7 @@
     </li>
     {% endfor %}
   </ol>
-  <p class="fineprint">AI가 {{ ins.name }}을(를) 부른 답변에서 같이 부른 횟수를 센 것입니다. 이 중 이미 내 구독표에 있는 서비스가 있으면, {{ ins.name }}을(를) 끊고 그쪽 하나로 합칠 수 있습니다.</p>
+  <p class="fineprint">AI가 {{ eul(ins.name) }} 부른 답변에서 같이 부른 횟수를 센 것입니다. 이 중 이미 내 구독표에 있는 서비스가 있으면, {{ eul(ins.name) }} 끊고 그쪽 하나로 합칠 수 있습니다.</p>
   <p class="more-link"><a href="{{ ins.genrank_url }}" target="_blank" rel="noopener">GenRank.com {{ ins.name }} 페이지에서 함께 언급된 브랜드 전체 보기 →</a></p>
 </section>
 
@@ -135,7 +135,7 @@
   <div class="sheet-head">
     <span class="num">06</span>
     <h2 id="src-title">답변에 인용된 출처</h2>
-    <span class="sheet-note">{{ ins.name }}을(를) 언급한 답변이 인용한 사이트</span>
+    <span class="sheet-note">{{ eul(ins.name) }} 언급한 답변이 인용한 사이트</span>
   </div>
   <table class="src-table">
     <thead><tr><th scope="col">출처</th><th scope="col">유형</th><th scope="col">인용한 답변</th><th scope="col">AI</th></tr></thead>
@@ -145,7 +145,7 @@
       {% endfor %}
     </tbody>
   </table>
-  <p class="fineprint">최근 4주 동안 {{ ins.name }}을(를) 부른 답변이 링크한 사이트입니다. 출처: GenRank.com</p>
+  <p class="fineprint">최근 4주 동안 {{ eul(ins.name) }} 부른 답변이 링크한 사이트입니다. 출처: GenRank.com</p>
 </section>
 
 {% if related %}
@@ -154,7 +154,7 @@
     <span class="num">07</span>
     <h2 id="rel-title">유료 등급과 서비스 본체</h2>
   </div>
-  <p class="note">{{ related.note }} GenRank.com {{ p.name }}에서 <strong>{{ related.name }}</strong>은(는) {{ related.rank if related.rank else '—' }}위 / {{ related.total if related.total else '—' }}개, 최근 4주 언급률 {{ related.rate|pct }}입니다.</p>
+  <p class="note">{{ related.note }} GenRank.com {{ p.name }}에서 <strong>{{ related.name }}</strong>{{ eun(related.name) }} {{ related.rank if related.rank else '—' }}위 / {{ related.total if related.total else '—' }}개, 최근 4주 언급률 {{ related.rate|pct }}입니다.</p>
   <p class="more-link"><a href="{{ related.genrank_url }}" target="_blank" rel="noopener">GenRank.com에서 {{ related.name }} 보기 →</a></p>
 </section>
 {% endif %}
