@@ -38,7 +38,7 @@ from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full
 from genrank.insights import Insights
 from genrank.weekly import load_cached_edition, refresh_if_newer
 
-BUILD_VERSION = "3.0.0"
+BUILD_VERSION = "4.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
 
