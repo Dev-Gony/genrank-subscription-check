@@ -23,5 +23,12 @@ Base: `https://www.genrank.com/api/v2` · 모두 `GET` · 헤더 `Authorization:
 - 질문 `https://www.genrank.com/ko-kr/q/{slug}`
 
 호출 한도: 대회 기간 분당 30 / 하루 1,000 / 한 달 10,000 (일요일 분당 10·하루 100).
-`scripts/fetch_edition.py`는 호출 사이 2.15초를 쉬어 분당 한도 아래로 머물며, 429를 만나면 `Retry-After`만큼 기다립니다.
+`genrank/edition_builder.py`(CLI `scripts/fetch_edition.py`·`/api/cron/weekly-edition` 공용)는 호출 사이 2.15초를 쉬어
+분당 한도 아래로 머물며, 429를 만나면 `Retry-After`만큼 기다립니다.
 한 번 받은 응답은 `work/2026-12-21-genrank/tmp/api_raw/`(개발 작업 폴더, 저장소 밖)에 원본으로 캐시해 재가공합니다.
+
+## 주간 자동 갱신
+- `vercel.json` `crons`: `GET /api/cron/weekly-edition`를 `0 19 * * *`(UTC) = 매일 04:00 KST에 호출.
+- 먼저 `GET /runs`로 최신 완료 주를 보고, 저장 스냅샷보다 새 주면 위 8경로를 다시 받아
+  캐시 폴더의 `edition.json`에 저장하고 그 요청부터 새 주로 서빙한다(`genrank/weekly.py`).
+- `CRON_SECRET`이 있으면 `Authorization: Bearer <CRON_SECRET>` 필수.

@@ -18,7 +18,10 @@ URL의 `p` 파라미터(또는 브라우저 localStorage)로만 다뤄 서버에
 from __future__ import annotations
 
 import json
+import os
+import re
 from datetime import date, datetime, timezone
+from pathlib import Path
 from urllib.parse import quote
 
 from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template, request, url_for
@@ -31,9 +34,12 @@ from genrank.config import (APP_NAME, APP_TAGLINE, ATTRIBUTION, BASE_DIR, CATEGO
                             SEED_PLAN, SUB_CHECKS, Settings)
 from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full_ko, date_ko, decode_plan,
                              delta_label, encode_plan, josa, pct, seed_plan, trend_svg, won)
+from genrank.insights import Insights
+from genrank.weekly import load_cached_edition, refresh_if_newer
 
-BUILD_VERSION = "1.0.0"
+BUILD_VERSION = "2.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
+DEMO_MODES = ("error", "empty", "loading")
 
 
 def load_edition(path: str | None = None) -> Edition:
@@ -41,9 +47,48 @@ def load_edition(path: str | None = None) -> Edition:
     return Edition(json.loads(open(p, encoding="utf-8").read()))
 
 
+def _read_css() -> str:
+    """첫 HTML 안에 CSS를 인라인한다 — 색·글꼴·여백이 첫 HTML만으로 보이게(디자인 증거 + LCP)."""
+    global _CSS_CACHE
+    if _CSS_CACHE is None:
+        try:
+            raw = (BASE_DIR / "static" / "style.css").read_text(encoding="utf-8")
+            raw = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)
+            raw = "\n".join(line.strip() for line in raw.splitlines() if line.strip())
+            _CSS_CACHE = raw
+        except Exception:
+            _CSS_CACHE = ""
+    return _CSS_CACHE
+
+
+_CSS_CACHE: str | None = None
+
+
+class _EditionProxy:
+    """주간 자동 갱신으로 에디션이 바뀌어도 모든 라우트가 최신 에디션을 쓰도록 감싼다."""
+
+    def __init__(self, store: dict):
+        object.__setattr__(self, "_store", store)
+
+    def __getattr__(self, name):
+        return getattr(self._store["current"], name)
+
+
+class _InsightsProxy:
+    def __init__(self, store: dict):
+        object.__setattr__(self, "_store", store)
+
+    def data(self) -> dict:
+        return self._store["insights"].data()
+
+
 def create_app(settings: Settings | None = None, edition: Edition | None = None) -> Flask:
     settings = settings or Settings.from_env()
-    edition = edition or load_edition()
+    bundled = edition or load_edition()
+    edition = bundled if edition is not None else load_cached_edition(settings.cache_dir, bundled)
+    store = {"current": edition, "insights": Insights(edition)}
+    edition = _EditionProxy(store)
+    insights = _InsightsProxy(store)
 
     app = Flask(
         __name__,
@@ -53,6 +98,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     )
     app.config["GENRANK_SETTINGS"] = settings
     app.config["EDITION"] = edition
+    app.config["EDITION_STORE"] = store
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
 
@@ -92,6 +138,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "checklist": CHECKLIST,
             "sub_checks": SUB_CHECKS,
             "build_version": BUILD_VERSION,
+            "inline_css": _read_css(),
+            "demo": request.args.get("demo") if request.args.get("demo") in DEMO_MODES else None,
             "site_url": (request.url_root or "http://localhost:5000/").rstrip("/"),
         }
 
@@ -122,6 +170,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 "alt_presets": [{"key": a["preset_key"], "name": a["name"], "price": PRESET_BY_KEY[a["preset_key"]]["price"]}
                                 for a in ins["alt_presets"]],
                 "url": f"/s/{k}/",
+                "genrank_url": ins["genrank_url"],
+                "category_url": ins["primary"]["genrank_url"],
+                "category_page_url": ins["primary"]["page_url"],
                 "price_note": ins.get("price_note"),
             }
         return {
@@ -175,9 +226,10 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                     "checked": p["key"] in present,
                 })
             picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
+        findings = insights.data()
         return render_template(
             "home.html", page="home", plan=plan, plan_view=view, plan_token=encoded, is_seed=is_seed,
-            client_data=client, picker_groups=picker_groups,
+            client_data=client, picker_groups=picker_groups, findings=findings,
             meta=_meta(title, desc, "og-home.png", "/", jsonld),
         )
 
@@ -281,7 +333,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "models": len(edition.models), "generated_at": edition.generated_at,
             "runs": edition.runs,
         }
-        return render_template("how.html", page="how", stats=stats,
+        return render_template("how.html", page="how", stats=stats, findings=insights.data(),
                                meta=_meta(title, desc, "og-how.png", "/how/"))
 
     # ------------------------------------------------------------------ ICS
@@ -334,9 +386,35 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 out["live_error"] = exc.message
             except Exception:
                 out["live_error"] = "GenRank.com API에 연결하지 못했어요."
-        out["refresh_policy"] = "매주 일요일 04:00 KST GitHub Actions가 새 주 측정을 받아 에디션을 다시 만듭니다."
+        out["refresh_policy"] = "매주 일요일 04:00 KST GitHub Actions 또는 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 새 측정을 받아 에디션을 다시 만듭니다."
+        out["weekly_refresh"] = {"cron_endpoint": "/api/cron/weekly-edition", "vercel_cron": "0 19 * * * (UTC) = 매일 04:00 KST",
+                                  "method": "GET /runs 로 최신 완료 주를 보고, 새 주면 같은 API 경로로 다시 받아 갱신"}
         resp = make_response(jsonify(out))
         resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
+    # ------------------------------------------------------------------ 주간 자동 갱신 (Vercel Cron)
+    @app.get("/api/cron/weekly-edition", strict_slashes=False)
+    def cron_weekly_edition():
+        """Vercel Cron이 매일 04:00 KST(19:00 UTC)에 호출한다.
+
+        GET /runs 로 GenRank.com 최신 완료 주를 확인하고, 저장 스냅샷보다 새 주면
+        같은 API 경로로 에디션을 다시 받아 캐시 폴더의 edition.json에 쓰고, 지금부터 새 주로 서빙한다.
+        CRON_SECRET 환경변수가 있으면 Vercel Cron이 보내는 `Authorization: Bearer <CRON_SECRET>`를 검사한다.
+        """
+        secret = (os.environ.get("CRON_SECRET") or "").strip()
+        if secret and request.headers.get("Authorization", "") != f"Bearer {secret}":
+            return jsonify({"ok": False, "error": "unauthorized"}), 401
+        current = store["current"]
+        new_ed, info = refresh_if_newer(settings, current, log=lambda *a: None)
+        if info.get("rebuilt") and new_ed is not current:
+            store["current"] = new_ed
+            store["insights"] = Insights(new_ed)
+        info["ok"] = info.get("action") not in ("error", "api_error", "auth_error")
+        info["schedule"] = "0 19 * * * (UTC) = 매일 04:00 KST · 새 측정 주가 올라왔을 때만 다시 받음"
+        info["cron_schedule_header"] = request.headers.get("x-vercel-cron-schedule")
+        resp = make_response(jsonify(info))
+        resp.headers["Cache-Control"] = "no-store"
         return resp
 
     @app.get("/healthz")

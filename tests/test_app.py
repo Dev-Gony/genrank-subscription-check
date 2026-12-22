@@ -300,3 +300,119 @@ def test_api_key_never_leaks_into_pages(app):
         html = c.get(path).get_data(as_text=True)
         assert secret not in html
         assert "grk_" not in html
+
+
+# ---------------------------------------------------------------- v2: 오늘의 발견 · GenRank.com 링크
+def test_insights_from_real_data(edition: Edition):
+    from genrank.insights import Insights
+    data = Insights(edition).data()
+    qf = data["question_flip"]
+    assert qf["total_questions"] == 29
+    assert qf["total_leader_wins"] == 7
+    lead = data["lead"]
+    assert lead["key"] == "software-entertainment-videostreaming"
+    assert lead["leader"]["name"] == "넷플릭스"
+    assert lead["leader_wins"] == 2 and lead["question_count"] == 7
+    # 국내 드라마·예능 질문은 TVING이 6/6 1순위
+    drama = next(q for q in lead["questions"] if "국내 드라마" in q["text"])
+    assert drama["winner"]["name"] == "TVING" and drama["winner"]["votes"] == 6 and not drama["is_leader"]
+
+    pm = data["price_map"]
+    assert pm["top"]["name"] == "쿠팡플레이" and round(pm["top"]["per_1000"], 2) == 8.52
+    assert pm["bottom"]["name"] == "ChatGPT Plus" and round(pm["bottom"]["per_1000"], 2) == 0.04
+    assert pm["ratio"] > 150
+    assert pm["expensive"][0]["related"]["name"] == "ChatGPT"
+
+    sk = data["model_skew"]
+    assert sk["items"][0]["name"] == "지니뮤직"
+    assert sk["items"][0]["max"]["short"] == "Claude" and sk["items"][0]["min"]["mentions"] == 0
+    assert round(sk["items"][0]["spread_pct"], 1) == 79.2
+
+    ov = data["overlaps"]
+    assert ov["total_yearly"] == 238560
+    assert len(ov["items"]) == 2
+
+
+def test_home_first_html_has_genrank_deep_links(client):
+    html = client.get("/").get_data(as_text=True)
+    cat_links = set(re.findall(r'href="(https://www\.genrank\.com/ko-kr/c/[^"]+)"', html))
+    ent_links = set(re.findall(r'href="(https://www\.genrank\.com/ko-kr/e/[^"]+)"', html))
+    q_links = set(re.findall(r'href="(https://www\.genrank\.com/ko-kr/q/[^"]+)"', html))
+    assert len(cat_links) >= 5, cat_links
+    assert len(ent_links) >= 16, ent_links
+    assert len(q_links) >= 29, q_links
+    # 실제 데이터에서 나온 링크들
+    assert "https://www.genrank.com/ko-kr/c/software-entertainment-videostreaming" in cat_links
+    assert "https://www.genrank.com/ko-kr/e/%EB%84%B7%ED%94%8C%EB%A6%AD%EC%8A%A4" in ent_links  # 넷플릭스
+    assert "https://www.genrank.com/ko-kr/q/video-streaming-apps-ko" in q_links
+    # 측정 주·출처가 데이터 옆에
+    assert "측정 주 2026-12-20" in html and "출처: GenRank.com" in html
+
+
+def test_home_first_html_has_hidden_insights(client):
+    html = client.get("/").get_data(as_text=True)
+    for needle in ["오늘의 발견", "질문을 바꾸면 1위가 바뀐다", "7</span><span class=\"big-sep\">/</span><span class=\"big-sub\">29",
+                   "193배", "가장 비싼 구독이 가장 조용하다", "1,000원당 8.52%p", "1,000원당 0.04%p",
+                   "0% ↔ 79%", "Claude 19/24(79%)", "ChatGPT 0/24(0%)", "238,560원",
+                   "유튜브 프리미엄(14,900원)에 YouTube Music Premium(11,990원)이 포함됩니다",
+                   "https://www.genrank.com/ko-kr/c/software-entertainment-musicstreaming"]:
+        assert needle in html, needle
+    # 16개 구독 점이 찍힌 SVG 지도
+    assert html.count('class="sc-point"') == 16
+
+
+def test_home_inline_css_and_screenshots(client):
+    html = client.get("/").get_data(as_text=True)
+    assert '<style id="app-css"' in html
+    assert "--paper: #F3EEE4" in html and "#C63B1D" in html
+    assert "/static/img/shots/home-mobile-top.png" in html
+    assert "/static/img/shots/home-desktop-top.png" in html
+    # 흔한 AI 디자인 금지 요소 없음
+    assert "linear-gradient" not in html.split("</style>")[0]
+    assert "backdrop-filter" not in html
+
+
+def test_demo_states(client):
+    err = client.get("/?demo=error").get_data(as_text=True)
+    assert "API 응답이 오지 않고 있습니다" in err and "role=\"alert\"" in err
+    emp = client.get("/?demo=empty").get_data(as_text=True)
+    assert "아직 이번 주 측정이 올라오지 않았습니다" in emp and "이번 주 측정 데이터가 아직 없습니다" in emp
+    load = client.get("/?demo=loading").get_data(as_text=True)
+    assert "불러오는 중" in load and "state-loading" in load
+    # 모르는 demo 값은 무시
+    assert '<div class="state-banner' not in client.get("/?demo=nope").get_data(as_text=True)
+
+
+def test_weekly_cron_endpoint_without_key(client, monkeypatch):
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    r = client.get("/api/cron/weekly-edition")
+    assert r.status_code == 200
+    d = r.get_json()
+    assert d["ok"] is True and d["action"] == "no_api_key" and d["edition_week"] == "2026-12-20"
+    status = client.get("/api/edition-status").get_json()
+    assert status["weekly_refresh"]["cron_endpoint"] == "/api/cron/weekly-edition"
+
+
+def test_weekly_cron_secret_and_up_to_date(client, monkeypatch):
+    monkeypatch.setenv("CRON_SECRET", "test-cron-secret")
+    assert client.get("/api/cron/weekly-edition").status_code == 401
+    # 키 없이도 bearer 검사를 통과하면 200
+    r = client.get("/api/cron/weekly-edition", headers={"Authorization": "Bearer test-cron-secret"})
+    assert r.status_code == 200 and r.get_json()["action"] == "no_api_key"
+
+
+def test_per_page_meta_og_image(client):
+    pages = {
+        "/": "og-home.png",
+        "/s/netflix/": "og-sub-netflix.png",
+        "/c/software-entertainment-videostreaming/": "og-cat-software-entertainment-videostreaming.png",
+        "/q/video-streaming-apps-ko/": "og-q-video-streaming-apps-ko.png",
+        "/how/": "og-how.png",
+        "/s/": "og-subs-index.png",
+        "/c/": "og-cats-index.png",
+    }
+    for path, og in pages.items():
+        html = client.get(path).get_data(as_text=True)
+        assert f'property="og:image" content="http://localhost/static/img/og/{og}"' in html, path
+        assert 'name="description"' in html and 'rel="canonical"' in html
+        assert 'property="og:image:alt"' in html and 'name="twitter:image"' in html, path

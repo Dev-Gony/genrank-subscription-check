@@ -1,0 +1,153 @@
+{# 「오늘의 발견 3」 — GenRank.com 주간 스냅샷 교차 분석 (genrank/insights.py) #}
+{% set qf = findings.question_flip %}
+{% set pm = findings.price_map %}
+{% set sk = findings.model_skew %}
+{% set ov = findings.overlaps %}
+{% set lead = findings.lead %}
+{% set music = findings.music %}
+{% set ai = findings.ai %}
+<section class="sheet findings" id="findings" aria-labelledby="findings-title">
+  <div class="sheet-head">
+    <span class="num">02</span>
+    <h2 id="findings-title">오늘의 발견 — 이 서비스가 아니면 알 수 없는 세 가지</h2>
+    <span class="sheet-note">GenRank.com {{ week_start }} 주차 · AI 6곳 × 질문 29개 교차 분석</span>
+  </div>
+
+  {# ---------------------------------------------------------------- 발견 01 #}
+  <article class="finding finding-lead" id="finding-flip" aria-labelledby="ff-title">
+    <p class="finding-no">발견 01 · 질문 반전</p>
+    <h3 id="ff-title"><span class="big-num">{{ qf.total_leader_wins }}</span><span class="big-sep">/</span><span class="big-sub">{{ qf.total_questions }}</span> — 질문을 바꾸면 1위가 바뀐다</h3>
+    <p class="finding-lede">5개 카테고리 {{ qf.total_questions }}개 질문 중, <strong>카테고리 종합 1위</strong>가 AI 6곳 모두에게 1순위로 꼽힌 질문은 <strong>{{ qf.total_leader_wins }}개({{ (qf.total_leader_wins / qf.total_questions * 100)|round(0)|int }}%)</strong>뿐입니다.
+      영상 스트리밍 종합 1위 <a href="{{ lead.leader.genrank_url }}" target="_blank" rel="noopener">넷플릭스</a>(언급률 {{ lead.leader.rate|pct(1) }} · {{ lead.leader.mentions }}/{{ lead.leader.trials }})는 {{ lead.question_count }}개 질문 중 <strong>{{ lead.leader_wins }}개</strong>에서만 1순위였고, 나머지 {{ lead.question_count - lead.leader_wins }}개 질문에서는 다른 서비스가 1순위였습니다.</p>
+
+    <div class="table-scroll">
+      <table class="flip-table">
+        <caption>영상 스트리밍 앱 — 질문마다 AI 6곳이 꼽은 1순위 (종합 1위: {{ lead.leader.name }} · {{ lead.leader.rank }}위/{{ lead.leader.total or '—' }}개 브랜드)</caption>
+        <thead>
+          <tr><th scope="col">질문 (GenRank.com 질문 페이지로 이동)</th><th scope="col">1순위</th><th scope="col">1순위로 꼽은 AI</th></tr>
+        </thead>
+        <tbody>
+          {% for q in lead.questions %}
+          <tr{% if q.is_leader %} class="is-leader"{% endif %}>
+            <td><a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ q.text }}</a> <span class="ext-mark">↗</span></td>
+            <td><strong><a href="{{ q.winner.genrank_url }}" target="_blank" rel="noopener">{{ q.winner.name }}</a></strong>{% if q.winner.tied %} <span class="tie">공동</span>{% endif %}</td>
+            <td><strong>{{ q.winner.votes }}</strong> / {{ q.winner.models_total }}{% if q.winner.preset_key %} · <a href="{{ q.winner.page_url }}">구독 점검</a>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="finding-cols">
+      <div>
+        <h4>음악 스트리밍 — 종합 1위 <a href="{{ music.leader.genrank_url }}" target="_blank" rel="noopener">{{ music.leader.name }}</a>({{ music.leader.rate|pct(1) }})는 {{ music.question_count }}개 중 {{ music.leader_wins }}개에서만 1순위</h4>
+        <ul class="flip-mini">
+          {% for q in music.questions if not q.is_leader %}
+          <li><a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ q.text }}</a> → <a href="{{ q.winner.genrank_url }}" target="_blank" rel="noopener">{{ q.winner.name }}</a> <span>{{ q.winner.votes }}/{{ q.winner.models_total }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h4>AI 어시스턴트 — 종합 1위 <a href="{{ ai.leader.genrank_url }}" target="_blank" rel="noopener">{{ ai.leader.name }}</a>({{ ai.leader.rate|pct(1) }})는 {{ ai.question_count }}개 중 {{ ai.leader_wins }}개에서만 1순위</h4>
+        <ul class="flip-mini">
+          {% for q in ai.questions if not q.is_leader %}
+          <li><a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ q.text }}</a> → <a href="{{ q.winner.genrank_url }}" target="_blank" rel="noopener">{{ q.winner.name }}</a> <span>{{ q.winner.votes }}/{{ q.winner.models_total }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    <p class="finding-src">출처: <a href="{{ lead.cat_url }}" target="_blank" rel="noopener">GenRank.com {{ lead.name }} (카테고리 {{ lead.cat_url }})</a> · <a href="{{ music.cat_url }}" target="_blank" rel="noopener">{{ music.name }}</a> · <a href="{{ ai.cat_url }}" target="_blank" rel="noopener">{{ ai.name }}</a> · 질문마다 답변 {{ lead.questions[0].winner.models_total if lead.questions else 6 }}개 중 1순위로 나온 서비스를 셈.</p>
+  </article>
+
+  {# ---------------------------------------------------------------- 발견 02 #}
+  <article class="finding" id="finding-price" aria-labelledby="fp-title">
+    <p class="finding-no">발견 02 · 1,000원당 AI 호명</p>
+    <h3 id="fp-title"><span class="big-num">{{ '%.0f'|format(pm.ratio) }}배</span> — 가장 비싼 구독이 가장 조용하다</h3>
+    <p class="finding-lede">월 요금 1,000원당 AI 6곳 언급률(최근 4주)로 다시 나누면 순서가 뒤집힙니다.
+      <strong>1위 <a href="{{ pm.top.genrank_url }}" target="_blank" rel="noopener">{{ pm.top.name }}</a></strong>: 월 {{ pm.top.price|won }} · 언급률 {{ pm.top.rate|pct(1) }}({{ pm.top.mentions }}/{{ pm.top.trials }}) → <strong>1,000원당 {{ '%.2f'|format(pm.top.per_1000) }}%p</strong>.
+      <strong>꼴찌 <a href="{{ pm.bottom.genrank_url }}" target="_blank" rel="noopener">{{ pm.bottom.name }}</a></strong>: 16개 구독 중 가장 비싼 월 {{ pm.bottom.price|won }} · 언급률 {{ pm.bottom.rate|pct(1) }}({{ pm.bottom.mentions }}/{{ pm.bottom.trials }}) → <strong>1,000원당 {{ '%.2f'|format(pm.bottom.per_1000) }}%p</strong>. <strong>{{ '%.0f'|format(pm.ratio) }}배</strong> 차이입니다.</p>
+
+    <figure class="scatter-fig">
+      {{ findings.scatter_svg|safe }}
+      <figcaption>구독료(가로) × AI 6곳 언급률(세로) 지도. 점을 누르면 GenRank.com의 그 브랜드 페이지가 열립니다. 칸 기준: 월 12,000원 · 언급률 40%. 점 번호는 아래 표와 같습니다.</figcaption>
+    </figure>
+
+    <ol class="price-ledger">
+      {% for it in pm['items'] %}
+      <li value="{{ it.n }}">
+        <span class="pl-n">{{ it.n }}</span>
+        <a class="pl-name" href="{{ it.genrank_url }}" target="_blank" rel="noopener">{{ it.name }}</a>
+        <span class="pl-price">{{ it.price|won }}</span>
+        <span class="pl-rate">{{ it.rate|pct(1) }} <em>{{ it.mentions }}/{{ it.trials }}</em></span>
+        <span class="pl-per">1,000원당 {{ '%.2f'|format(it.per_1000) }}%p</span>
+        <span class="pl-cat"><a href="{{ it.category_url }}" target="_blank" rel="noopener">{{ it.category_name }}</a> {{ it.rank }}위</span>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <div class="finding-cols">
+      <div>
+        <h4>왜? — AI는 ‘Plus’·‘Pro’를 부르지 않습니다</h4>
+        {% for x in pm.expensive %}
+        <p class="mini-fact"><a href="{{ x.genrank_url }}" target="_blank" rel="noopener"><strong>{{ x.name }}</strong></a> 월 {{ x.price|won }} · 언급률 <strong>{{ x.rate|pct(1) }}</strong>({{ x.mentions }}/{{ x.trials }}) → 1,000원당 {{ '%.2f'|format(x.per_1000) }}%p.
+          {% if x.related %}그런데 서비스 본체 <a href="{{ x.related.genrank_url }}" target="_blank" rel="noopener">{{ x.related.name }}</a>는 {{ x.related.rank }}위({{ x.related.category_name }}), 4주 포함률 {{ x.related.rate|pct(1) }}.{% endif %}</p>
+        {% endfor %}
+      </div>
+      <div>
+        <h4>같은 번들 안에서도 갈립니다</h4>
+        <p class="mini-fact"><a href="{{ pm.bundle.youtube_music.genrank_url }}" target="_blank" rel="noopener"><strong>YouTube Music</strong></a> 월 {{ pm.bundle.youtube_music.price|won }} · 언급률 <strong>{{ pm.bundle.youtube_music.rate|pct(1) }}</strong>({{ pm.bundle.youtube_music.mentions }}/{{ pm.bundle.youtube_music.trials }}) · 음악 1위.
+          vs <a href="{{ pm.bundle.youtube_premium.genrank_url }}" target="_blank" rel="noopener"><strong>유튜브 프리미엄</strong></a> 월 {{ pm.bundle.youtube_premium.price|won }} · 언급률 {{ pm.bundle.youtube_premium.rate|pct(1) }}({{ pm.bundle.youtube_premium.mentions }}/{{ pm.bundle.youtube_premium.trials }}) · 음악 {{ pm.bundle.youtube_premium.rank }}위.</p>
+        <p class="mini-fact"><a href="{{ pm.bundle.coupang_play.genrank_url }}" target="_blank" rel="noopener"><strong>쿠팡플레이</strong></a> 월 {{ pm.bundle.coupang_play.price|won }} · {{ pm.bundle.coupang_play.rate|pct(1) }}({{ pm.bundle.coupang_play.mentions }}/{{ pm.bundle.coupang_play.trials }}) · 영상 {{ pm.bundle.coupang_play.rank }}위.
+          vs <a href="{{ pm.bundle.coupang_wow.genrank_url }}" target="_blank" rel="noopener"><strong>쿠팡 와우</strong></a> 월 {{ pm.bundle.coupang_wow.price|won }} · {{ pm.bundle.coupang_wow.rate|pct(1) }}({{ pm.bundle.coupang_wow.mentions }}/{{ pm.bundle.coupang_wow.trials }}) · 멤버십 {{ pm.bundle.coupang_wow.rank }}위.</p>
+      </div>
+    </div>
+    <p class="finding-src">출처: <a href="{{ pm.top.category_url }}" target="_blank" rel="noopener">GenRank.com {{ pm.top.category_name }}</a> · <a href="{{ pm.bottom.category_url }}" target="_blank" rel="noopener">{{ pm.bottom.category_name }}</a> · AI 6곳 최근 4주 언급 횟수/시도 횟수. GenRank.com 지수는 AI 답변 언급 기준이며 품질·판매 순위가 아닙니다.</p>
+  </article>
+
+  {# ---------------------------------------------------------------- 발견 03 #}
+  <article class="finding" id="finding-skew" aria-labelledby="fs-title">
+    <p class="finding-no">발견 03 · 같은 질문, 다른 답</p>
+    <h3 id="fs-title"><span class="big-num">0% ↔ 79%</span> — 한 AI는 다 부르고, 한 AI는 한 번도 안 부른다</h3>
+    {% set top = sk['items'][0] %}
+    <p class="finding-lede">같은 주·같은 질문에서 <a href="{{ top.genrank_url }}" target="_blank" rel="noopener">{{ top.name }}</a>은 <strong>{{ top.max.short }} {{ top.max.mentions }}/{{ top.max.trials }}({{ top.max.pct|pct }})</strong>가 불렀고, <strong>{{ top.min.short }} {{ top.min.mentions }}/{{ top.min.trials }}({{ top.min.pct|pct }})</strong>는 한 번도 부르지 않았습니다 — 격차 {{ '%.1f'|format(top.spread_pct) }}%p.
+      {% if sk.extras %}같은 음악 카테고리의 <a href="{{ sk.extras[0].genrank_url }}" target="_blank" rel="noopener">{{ sk.extras[0].name }}</a>도 {{ sk.extras[0].max.short }} {{ sk.extras[0].max.mentions }}/{{ sk.extras[0].max.trials }} vs {{ sk.extras[0].min.short }} {{ sk.extras[0].min.mentions }}/{{ sk.extras[0].min.trials }}였습니다.{% endif %}</p>
+
+    <ul class="skew-list">
+      {% for r in sk['items'] %}
+      <li class="skew-row">
+        <div class="skew-name">
+          <a href="{{ r.genrank_url }}" target="_blank" rel="noopener">{{ r.name }}</a>
+          <span><a href="{{ r.category_url }}" target="_blank" rel="noopener">{{ r.category_name }}</a> · <a href="{{ r.page_url }}">구독 점검</a></span>
+        </div>
+        <ol class="skew-bars" aria-label="{{ r.name }} AI 6곳별 언급률">
+          {% for m in r.models %}
+          <li title="{{ m.short }} {{ m.mentions }}/{{ m.trials }}"><span class="sb-track"><i style="height: {{ (m.pct * 100)|round(0, 'floor')|int }}%"></i></span><span class="sb-val">{{ m.mentions }}/{{ m.trials }}</span><span class="sb-name">{{ m.short }}</span></li>
+          {% endfor %}
+        </ol>
+        <p class="skew-line"><strong>{{ r.max.short }} {{ r.max.mentions }}/{{ r.max.trials }} ({{ r.max.pct|pct }})</strong> ↔ <strong>{{ r.min.short }} {{ r.min.mentions }}/{{ r.min.trials }} ({{ r.min.pct|pct }})</strong> · 격차 {{ '%.1f'|format(r.spread_pct) }}%p</p>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="finding-src">출처: <a href="{{ pm.top.category_url }}" target="_blank" rel="noopener">GenRank.com 카테고리</a>의 「AI 서비스별 언급」 표 (4주 · 모델마다 같은 질문에 같은 횟수로 물은 답변). 카테고리·브랜드 페이지 링크는 각 행에 있습니다.</p>
+  </article>
+
+  {# ---------------------------------------------------------------- 숨은 중복 #}
+  <article class="finding finding-dup" id="finding-dup" aria-labelledby="fd-title">
+    <p class="finding-no">발견 04 · 숨은 중복 구독 경고</p>
+    <h3 id="fd-title">둘 다 내면 1년 <span class="big-num">{{ ov.total_yearly|won }}</span>을 버립니다</h3>
+    <p class="finding-lede">AI가 더 자주 부르는 쪽은 <strong>번들에 들어 있는 쪽</strong>입니다. 두 쌍을 1년 내내 둘 다 내면 월 {{ ov.total_monthly|won }} · 연 {{ ov.total_yearly|won }}이 겹칩니다.</p>
+    <ul class="dup-list">
+      {% for o in ov['items'] %}
+      <li class="dup-row">
+        <div class="dup-pair">
+          <a href="{{ o.keep_url }}" target="_blank" rel="noopener"><strong>{{ o.keep_name }}</strong></a>
+          <span class="dup-plus">+</span>
+          <a href="{{ o.drop_url }}" target="_blank" rel="noopener"><strong>{{ o.drop_name }}</strong></a>
+        </div>
+        <p class="dup-reason">{{ o.reason }} AI 6곳 언급률은 {{ o.keep_name }} {{ o.keep_rate|pct(1) }} vs {{ o.drop_name }} {{ o.drop_rate|pct(1) }}.</p>
+        <p class="dup-waste">겹치는 금액 <strong>월 {{ o.waste_monthly|won }} · 연 {{ o.waste_yearly|won }}</strong></p>
+      </li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>

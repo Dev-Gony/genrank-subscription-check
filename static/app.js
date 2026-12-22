@@ -160,6 +160,7 @@
       target: targetInfo, saved: saved,
       charge: charge, chargeLabel: dateLabel(charge), nightLabel: nightLabel, dday: dday, ddayLabel: ddayLabel, urgency: urgency,
       hasInsight: !!P, url: P ? P.url : null,
+      genrankUrl: P ? P.genrank_url : null, categoryUrl: P ? P.category_url : null,
       categoryName: P ? P.category_name : null, rank: P ? P.rank : null, delta: P ? P.delta : null,
       rate: P ? P.rate : null, mentionedBy: P ? P.mentioned_by : null, ofModels: P ? P.of_models : null,
       models: P ? P.models : null, altPresets: altPresets
@@ -224,8 +225,9 @@
   }
 
   function dueRowHTML(it) {
+    var ext = it.genrankUrl ? ' · <a class="ext-link" href="' + esc(it.genrankUrl) + '" target="_blank" rel="noopener">GenRank.com ' + esc(it.name) + ' 페이지 ↗</a>' : "";
     var meta = it.hasInsight
-      ? esc(it.categoryName) + " " + it.rank + "위" + deltaTxt(it.delta) + " · AI 6곳 중 " + it.mentionedBy + "곳 언급 (" + pct(it.rate) + ")"
+      ? esc(it.categoryName) + " " + it.rank + "위" + deltaTxt(it.delta) + " · AI 6곳 중 " + it.mentionedBy + "곳 언급 (" + pct(it.rate) + ")" + ext
       : "직접 추가한 구독 · GenRank.com 색인 밖";
     var nameHtml = it.url ? '<a class="due-name" href="' + it.url + '">' + esc(it.name) + '</a>' : '<span class="due-name">' + esc(it.name) + '</span>';
     function seg(v, label) {
@@ -281,6 +283,8 @@
       '<div class="thermo-head"><a class="thermo-name" href="' + it.url + '">' + esc(it.name) + '</a><span class="thermo-rank">' + rank + "</span></div>" +
       '<div class="thermo-body"><p class="thermo-rate"><strong>' + pct(it.rate) + "</strong> <span>AI 6곳 중 " + it.mentionedBy + "곳이 답변에 넣음</span></p>" +
       sixBarsHTML(it.models) + alt + "</div>" +
+      '<p class="thermo-genrank">GenRank.com 원문: ' + (it.genrankUrl ? '<a href="' + esc(it.genrankUrl) + '" target="_blank" rel="noopener">' + esc(it.name) + ' 브랜드 페이지 ↗</a>' : '') +
+      (it.categoryUrl ? ' · <a href="' + esc(it.categoryUrl) + '" target="_blank" rel="noopener">' + esc(it.categoryName) + ' 카테고리 페이지 ↗</a>' : '') + "</p>" +
       '<a class="thermo-more" href="' + it.url + '">자세히 — 인용 출처·질문 보기 →</a></li>';
   }
 
@@ -302,6 +306,56 @@
     }
   }
 
+  // ---------------------------------------------------------------- 연간 절감 시뮬레이터 · 판결서
+  function simMonths() {
+    var el = document.getElementById("sim-months");
+    return Math.max(1, Math.min(60, Number(el && el.value) || 12));
+  }
+  function renderSim(v) {
+    var sm = document.getElementById("sim-saved-month");
+    if (!sm) return;
+    v = v || buildView();
+    sm.textContent = "월 " + won(v.savedTotal);
+    var sy = document.getElementById("sim-saved-year");
+    if (sy) sy.textContent = "연 " + won(v.savedYearly);
+    var months = simMonths();
+    var out = document.getElementById("sim-months-out");
+    if (out) out.textContent = months + "개월";
+    var res = document.getElementById("sim-result");
+    if (res) {
+      if (v.savedTotal > 0) {
+        res.innerHTML = months + "개월이면 <strong>" + won(v.savedTotal * months) + "</strong>을 아납니다.";
+      } else {
+        res.innerHTML = "아직 결정 전입니다 — 01 결제 예고에서 해지·갈아타기를 고르면 기간별 금액이 계산됩니다.";
+      }
+    }
+    var eq = document.getElementById("sim-equiv");
+    if (eq) {
+      var nf = DATA.presets && DATA.presets.netflix ? DATA.presets.netflix.price : 13500;
+      if (v.savedTotal > 0 && nf > 0) {
+        eq.textContent = "이 돈이면 넷플릭스(" + won(nf) + ")를 " + (Math.floor(v.savedTotal * months / nf * 10) / 10) + "개월 더 볼 수 있습니다.";
+      } else { eq.textContent = ""; }
+    }
+    var btns = document.querySelectorAll(".sim-presets button");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("is-on", Number(btns[i].dataset.months) === months);
+    }
+  }
+  function verdictText(v) {
+    var vv = v || buildView();
+    var lines = ["【이번 달 구독 다이어트 판결서】"];
+    if (vv.items.length) {
+      vv.items.forEach(function (it) {
+        var label = it.decision === "keep" ? "유지" : it.decision === "cancel" ? "해지" : it.decision === "swap" ? ("갈아타기" + (it.target ? "→" + it.target.name : "")) : "미정";
+        lines.push("· " + it.name + " " + won(it.price) + " — " + label);
+      });
+    } else { lines.push("· 구독표가 비어 있습니다"); }
+    lines.push("· 이번 달 합계 " + won(vv.monthlyTotal) + " / 해지·갈아타기로 아끼는 돈 월 " + won(vv.savedTotal) + " · 연 " + won(vv.savedYearly));
+    lines.push("· 측정 주 " + (DATA.week_start || "") + " · 출처: GenRank.com");
+    lines.push(location.href);
+    return lines.join("\n");
+  }
+
   function renderCheckProgress() {
     var el = document.getElementById("check-progress");
     if (!el) return;
@@ -315,6 +369,7 @@
     renderCallout(v);
     renderDue(v);
     renderLedger(v);
+    renderSim(v);
     if (!opts || opts.thermo !== false) renderThermo(v);
     updateIcsLink();
     renderCheckProgress();
@@ -325,7 +380,23 @@
   if (isHome) {
     updateIcsLink();
     renderCheckProgress();
+    renderSim();
 
+    var simEl = document.getElementById("sim-months");
+    if (simEl) simEl.addEventListener("input", function () { renderSim(); });
+    document.addEventListener("click", function (ev) {
+      var mb = ev.target.closest ? ev.target.closest(".sim-presets button") : null;
+      if (mb && simEl) { simEl.value = mb.dataset.months; renderSim(); return; }
+      if (ev.target.id === "verdict-copy") {
+        var st = document.getElementById("sim-status");
+        var text = verdictText();
+        function ok(flag) { if (st) st.textContent = flag ? "판결서 문구를 복사했습니다. 붙여넣어 보내 보세요." : "복사에 실패했습니다. 아래 내용을 직접 복사해 주세요: " + text.replace(/\n/g, " / "); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { ok(true); }, function () { ok(false); });
+        } else { ok(false); }
+        return;
+      }
+    });
     document.addEventListener("click", function (ev) {
       var btn = ev.target.closest ? ev.target.closest('[data-act="decide"]') : null;
       if (btn) {
@@ -613,22 +684,40 @@
     }
   }
 
+  // ---------------------------------------------------------------- 데모 상태 (?demo=loading)
+  var demoBanner = document.getElementById("demo-banner");
+  if (demoBanner && demoBanner.classList.contains("state-loading")) {
+    setTimeout(function () {
+      demoBanner.classList.add("is-done");
+      demoBanner.setAttribute("role", "status");
+      demoBanner.innerHTML = '<p class="state-kicker">상태 안내 · 불러오기 완료</p><p class="state-title">이번 주 측정을 불러왔습니다</p><p class="state-body">측정 주 ' + esc(DATA.week_start || "") + ' · 아래 내용은 저장된 스냅샷에서 바로 그린 것입니다. 페이지를 다시 열면 로딩 상태가 1초 안에 사라집니다.</p>';
+    }, 1400);
+  }
+
   // ---------------------------------------------------------------- 스냅샷 상태 (새 측정 주 확인)
   var statusEl = document.getElementById("edition-status");
   if (statusEl && window.fetch) {
-    fetch("/api/edition-status", { headers: { Accept: "application/json" } })
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 6000) : null;
+    fetch("/api/edition-status", { headers: { Accept: "application/json" }, signal: ctl ? ctl.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
+        if (timer) clearTimeout(timer);
         if (!d) return;
         if (d.stale && d.latest_api_week) {
           statusEl.classList.add("is-stale");
-          statusEl.textContent = "GenRank.com에 새 측정 주(" + d.latest_api_week + ")가 올라왔습니다. 이 화면은 " + d.edition_week + " 주 스냅샷이며, 다음 주간 갱신에 반영됩니다.";
+          statusEl.textContent = "GenRank.com에 새 측정 주(" + d.latest_api_week + ")가 올라왔습니다. 이 화면은 " + d.edition_week + " 주 스냅샷이며, 다음 주간 갱신(Vercel Cron 매일 04:00 KST)에 반영됩니다.";
         } else if (d.live_checked) {
-          statusEl.textContent = "GenRank.com 최신 완료 주(" + d.latest_api_week + ")와 저장된 스냅샷(" + d.edition_week + ")이 같습니다 · 매주 일요일 04:00 KST 자동 갱신";
+          statusEl.textContent = "GenRank.com 최신 완료 주(" + d.latest_api_week + ")와 저장된 스냅샷(" + d.edition_week + ")이 같습니다 · Vercel Cron이 매일 04:00 KST에 확인하고 새 주면 다시 받습니다";
         } else if (d.live_error) {
+          statusEl.classList.add("is-stale");
           statusEl.textContent = "지금은 저장된 " + d.edition_week + " 주 스냅샷을 보여 드립니다 · GenRank.com 실시간 확인: " + d.live_error;
         }
       })
-      .catch(function () { /* 상태 줄은 없어도 화면은 그대로 동작한다 */ });
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        statusEl.classList.add("is-stale");
+        statusEl.textContent = "GenRank.com 상태 확인이 느리거나 응답이 없어 저장된 " + (DATA.week_start || "") + " 스냅샷을 계속 보여 드립니다.";
+      });
   }
 })();

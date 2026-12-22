@@ -14,16 +14,21 @@
 <meta property="og:image" content="{{ site_url }}{{ meta.og_image }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ meta.title }} — {{ app_name }} ({{ week_start }} 주차 · 출처: GenRank.com)">
 <meta property="og:url" content="{{ site_url }}{{ meta.canonical_path }}">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ meta.title }}">
 <meta name="twitter:description" content="{{ meta.description }}">
 <meta name="twitter:image" content="{{ site_url }}{{ meta.og_image }}">
+<meta name="twitter:image:alt" content="{{ meta.title }}">
+<meta name="author" content="김권이">
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/static/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/NotoSerifKR-subset.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/style.css?v={{ build_version }}">
+<style id="app-css" data-build="{{ build_version }}">
+{{ inline_css|safe }}
+</style>
 {% if meta.jsonld %}
 <script type="application/ld+json">{{ meta.jsonld | tojson }}</script>
 {% endif %}

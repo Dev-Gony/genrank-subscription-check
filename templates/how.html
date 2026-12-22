@@ -43,6 +43,10 @@
     <li><strong>아끼는 돈</strong> — 해지로 고른 구독의 내가 입력한 월 요금 합계(연 = ×12). 갈아타기는 대안 서비스의 기본 요금과의 차액. 입력한 요금은 내가 고친 값이며 서비스의 공식 청구액과 다를 수 있습니다.</li>
     <li><strong>결제일 계산</strong> — 입력한 결제일을 오늘 날짜와 비교해 다음 결제일·D-day·결제 전날 밤을 계산합니다. .ics 알림은 결제일 자정에 맞추고 2시간 전(전날 밤 10시) 울리게 합니다.</li>
     <li><strong>가격 기본값</strong> — 2026년 12월 각 서비스 공개 요금을 바탕으로 한 기본값입니다. 결제 전에 공식 가격을 확인하고 내 결제 금액으로 고치세요. 앱스토어 결제는 웹보다 비쌀 수 있습니다.</li>
+    <li><strong>질문 반전(발견 01)</strong> — 질문마다 AI 6곳 응답의 엔티티 순위(<code>rank</code>) 1번을 모아, 가장 많은 AI가 1순위로 꼽은 서비스를 셉니다. 카테고리 종합 1위(<code>rankings[0]</code>)가 1순위인 질문이 몇 개인지 세어 비교합니다.</li>
+    <li><strong>1,000원당 AI 호명(발견 02)</strong> — 언급률(%) × 1,000 ÷ 월 요금(원). 예: 쿠팡플레이 {{ '%.1f'|format(findings.price_map.top.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.top.price }}원 = {{ '%.2f'|format(findings.price_map.top.per_1000) }}%p. ChatGPT Plus {{ '%.1f'|format(findings.price_map.bottom.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.bottom.price }}원 = {{ '%.2f'|format(findings.price_map.bottom.per_1000) }}%p. AI 답변 언급 기준이며 서비스 품질·가치를 말하지 않습니다.</li>
+    <li><strong>AI 격차(발견 03)</strong> — 같은 카테고리 <code>matrix</code>의 모델별 <code>mentions/trials</code> 중 최고와 최저의 차이(%p).</li>
+    <li><strong>숨은 중복(발견 04)</strong> — 한 서비스의 요금제에 다른 서비스가 포함된 쌍(유튜브 프리미엄→YouTube Music, 쿠팡 와우→쿠팡플레이)에서 포함된 쪽의 월 요금 × 12를 ‘버리는 돈’으로 계산합니다.</li>
   </ul>
 </section>
 
@@ -50,15 +54,36 @@
   <div class="sheet-head"><span class="num">04</span><h2>저장·갱신</h2><span class="sheet-note">주간 측정 주에 맞춰</span></div>
   <ul class="how-list">
     <li><strong>저장:</strong> GenRank.com API 응답을 정제한 스냅샷을 <code>data/edition.json</code>에 저장해 두고, 화면은 이 스냅샷으로 서버에서 렌더링합니다(검색엔진·첫 HTML에 내용 포함).</li>
-    <li><strong>갱신:</strong> 매주 일요일 04:00 KST GitHub Actions가 <code>scripts/fetch_edition.py</code>를 실행해 새 측정 주의 스냅샷을 만들고, 바뀐 경우 커밋·배포합니다. 수동 실행도 가능합니다.</li>
-    <li><strong>실시간 확인:</strong> 서버는 <code>GET /runs</code>로 GenRank.com 최신 완료 주차를 확인해 스냅샷보다 새 주면 화면 아래에 알립니다(<code>GET /api/edition-status</code>). 응답은 ETag와 6시간 캐시로 재사용하고, API가 느리거나 실패하면 저장된 응답을 그대로 보여 줍니다.</li>
+    <li><strong>주간 자동 갱신 (Vercel Cron):</strong> <code>vercel.json</code>의 <code>crons</code>가 매일 04:00 KST(<code>0 19 * * *</code> UTC)에 <code>/api/cron/weekly-edition</code>을 호출합니다. 이 함수는 <code>GET /runs</code>로 GenRank.com 최신 완료 주를 확인하고, 저장 스냅샷보다 새 주면 <strong>같은 API 경로로 에디션을 다시 받아</strong> 캐시의 <code>edition.json</code>에 쓰고, 지금부터 새 주 화면을 서빙합니다. 새 주가 아니면 아무것도 하지 않습니다. <code>CRON_SECRET</code>을 설정하면 Vercel Cron의 <code>Authorization: Bearer</code> 헤더를 검사합니다.</li>
+    <li><strong>수동·개발용:</strong> <code>python3 scripts/fetch_edition.py</code>가 같은 빌더(<code>genrank/edition_builder.py</code>)로 <code>data/edition.json</code>을 새로 만듭니다.</li>
+    <li><strong>실시간 확인:</strong> 화면은 <code>GET /api/edition-status</code>로 최신 완료 주와 스냅샷 주를 비교해 바닥말에 표시합니다(새 주가 있으면 “새 측정 주가 올라왔습니다”, 확인 실패·지연이면 저장 스냅샷으로 계속 보여 준다는 안내). 응답은 ETag와 6시간 캐시로 재사용합니다.</li>
     <li><strong>스냅샷 현재 상태:</strong> 측정 주 {{ week_start }} · 생성 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 질문 {{ stats.questions }}개 · 구독 {{ stats.presets }}종 · 카테고리 {{ stats.categories }}개</li>
   </ul>
-  <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a> · <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 보기 (YouTube) →</a></p>
+  <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a> · <a href="/api/cron/weekly-edition" target="_blank" rel="noopener">주간 갱신 엔드포인트 상태 보기 →</a> · <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 보기 (YouTube) →</a></p>
+</section>
+
+<section class="sheet" id="states">
+  <div class="sheet-head"><span class="num">05</span><h2>상태 화면 — 오류·빈 결과·불러오는 중</h2><span class="sheet-note">주소로 바로 재현</span></div>
+  <p class="note">API 키가 없거나 GenRank.com이 느리거나 실패해도 앱은 멈추지 않습니다. 아래 주소로 세 가지 상태를 그대로 볼 수 있고, 화면에 보이는 문구는 실제 예외 처리와 같습니다.</p>
+  <ul class="how-list">
+    <li><a href="/?demo=error">오류 화면 — <code>/?demo=error</code></a>: “GenRank.com API 응답이 오지 않고 있습니다 — 저장된 스냅샷으로 계속 보여 드립니다” 배너.</li>
+    <li><a href="/?demo=empty">빈 결과 화면 — <code>/?demo=empty</code></a>: “아직 이번 주 측정이 올라오지 않았습니다” 빈 상태(발견·호명 자리).</li>
+    <li><a href="/?demo=loading">불러오는 중 화면 — <code>/?demo=loading</code></a>: “GenRank.com에서 이번 주 측정을 불러오는 중…” 배너가 1.4초 뒤 “불러왔습니다”로 바뀝니다.</li>
+  </ul>
+  <p class="fineprint">실제 코드 경로: <code>/api/edition-status</code>가 6초 안에 응답하지 않으면 브라우저가 요청을 중단하고 바닥말 상태 줄에 “상태 확인이 느리거나 응답이 없어 저장된 스냅샷을 계속 보여 드립니다”라고 표시합니다. 존재하지 않는 주소는 404 화면, 서버 오류는 500 화면으로 안내합니다.</p>
+</section>
+
+<section class="sheet" id="shots">
+  <div class="sheet-head"><span class="num">06</span><h2>화면 — 휴대전화 390px · 데스크톱 1280px</h2><span class="sheet-note">Playwright 캡처</span></div>
+  <div class="shot-strip">
+    <figure class="shot shot-mobile"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 홈 화면: 종이색 배경, 오늘의 발견 3줄 요약, 내일 13,500원 넷플릭스 결제 예고, 한 줄 전체 너비의 유지·해지·갈아타기 버튼"><figcaption>휴대전화 390px — 홈</figcaption></figure>
+    <figure class="shot shot-desktop"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 홈 화면: 괘선과 활자로 나눈 결제 예고, 오늘의 발견 3종(질문 반전 표·구독료×언급률 지도·AI 격차 막대)"><figcaption>데스크톱 1280px — 홈</figcaption></figure>
+  </div>
+  <p class="fineprint">색: 종이 <code>#F3EEE4</code> · 먹 <code>#1A1714</code> · 주홍 <code>#C63B1D</code>(포인트 한 가지) · 유지 초록 <code>#1D5A43</code> · 갈아타기 <code>#2C4A6B</code>. 글꼴: Noto Serif KR 제목, Pretendard 본문(자체 호스팅). 보라·파랑 그라데이션, 이모지 아이콘, 색 띠 카드, 비슷한 카드 격자, 유리 상자 없음. 모든 스타일은 첫 HTML의 <code>&lt;style id="app-css"&gt;</code>에 인라인되어 있습니다.</p>
 </section>
 
 <section class="sheet" id="privacy">
-  <div class="sheet-head"><span class="num">05</span><h2>개인정보와 개인 구독표</h2></div>
+  <div class="sheet-head"><span class="num">07</span><h2>개인정보와 개인 구독표</h2></div>
   <ul class="how-list">
     <li>로그인·회원가입이 없습니다. 이름·전화번호·카드 정보를 받지 않습니다.</li>
     <li>내 구독표(서비스·요금·결제일·결정·메모·체크리스트)는 <strong>브라우저 localStorage</strong>에만 저장됩니다. 서버로 보내지 않습니다.</li>
@@ -68,7 +93,7 @@
 </section>
 
 <section class="sheet" id="tools">
-  <div class="sheet-head"><span class="num">06</span><h2>쓴 AI 도구와 남의 자료</h2></div>
+  <div class="sheet-head"><span class="num">08</span><h2>쓴 AI 도구와 남의 자료</h2></div>
   <ul class="how-list">
     <li><strong>AI 도구:</strong> 구현·문서·시연 영상 제작에 AI 비서 Pickle(Claude 기반)과 함께했습니다. 내레이션은 AI TTS를 사용했습니다(시연 영상 설명란에 기재).</li>
     <li><strong>글꼴:</strong> Pretendard (SIL Open Font License 1.1), Noto Serif KR (SIL Open Font License 1.1) — 자체 호스팅.</li>
@@ -78,7 +103,7 @@
 </section>
 
 <section class="sheet" id="maker">
-  <div class="sheet-head"><span class="num">07</span><h2>만든 사람</h2></div>
+  <div class="sheet-head"><span class="num">09</span><h2>만든 사람</h2></div>
   <p>월급 200만 원대 1인가구 30대 직장인 김권이입니다. 매달 카드값 빠져나가는 날 전날 밤이면 구독료가 아까워서 명세서를 훑곤 했습니다. 순위를 구경하는 화면보다 “이번 달 이건 유지, 이건 끊자”를 10분 안에 끝내 주는 화면이 필요해서 만들었습니다.</p>
   <p>GenRank.com 공모전 2027 개발 트랙 출품작 (참가 번호 0252) · <a href="{{ genrank_contest }}" target="_blank" rel="noopener">공모전 안내</a></p>
 </section>
