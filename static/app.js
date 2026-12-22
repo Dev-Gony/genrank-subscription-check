@@ -44,6 +44,7 @@
     return Math.round(v).toLocaleString("ko-KR") + "원";
   }
   function pct(x) { return Math.round((Number(x) || 0) * 100) + "%"; }
+  function pct1(x) { return (Math.round((Number(x) || 0) * 1000) / 10).toFixed(1) + "%"; }
   function deltaTxt(d) {
     if (d === null || d === undefined) return "";
     if (d > 0) return " · ▲" + d;
@@ -158,7 +159,7 @@
       id: id, key: key, customId: customId, name: name, price: price, day: day,
       decision: decision, decisionLabel: decision === "keep" ? "유지" : decision === "cancel" ? "해지" : decision === "swap" ? "갈아타기" : "미정",
       target: targetInfo, saved: saved,
-      charge: charge, chargeLabel: dateLabel(charge), nightLabel: nightLabel, dday: dday, ddayLabel: ddayLabel, urgency: urgency,
+      charge: charge, chargeLabel: dateLabel(charge), nightLabel: nightLabel, nightDday: nightDday, dday: dday, ddayLabel: ddayLabel, urgency: urgency,
       hasInsight: !!P, url: P ? P.url : null,
       genrankUrl: P ? P.genrank_url : null, categoryUrl: P ? P.category_url : null,
       categoryName: P ? P.category_name : null, rank: P ? P.rank : null, delta: P ? P.delta : null,
@@ -224,11 +225,87 @@
     el.innerHTML = html;
   }
 
+  // ---------------------------------------------------------------- GenRank 근거 → 도장 초안 · 판결 참고 수치
+  function planKeys() {
+    var keys = {};
+    state.s.forEach(function (s) { keys[s.k] = true; });
+    return keys;
+  }
+  function suggestFor(it, keys) {
+    if (!it.hasInsight || it.rate === null || it.rate === undefined) return null;
+    var rate = Number(it.rate) || 0, price = Number(it.price) || 0;
+    var per = price > 0 ? rate * 100 * 1000 / price : 0;
+    var LABEL = { keep: "유지", cancel: "해지", swap: "갈아타기" };
+    var v = "keep", t = null, why = "";
+    if (it.key === "youtube-music" && keys["youtube-premium"]) { v = "cancel"; why = "유튜브 프리미엄에 들어 있는 번들 — 겹침"; }
+    else if (it.key === "coupang-play" && keys["coupang-wow"]) { v = "cancel"; why = "쿠팡 와우에 들어 있는 번들 — 겹침"; }
+    else if (per < 0.5) { v = "cancel"; why = "1,000원당 호명 " + per.toFixed(2) + "%p — 가장 비싼데 AI가 거의 부르지 않음"; }
+    else if (rate < 0.30) {
+      var best = null;
+      (it.altPresets || []).forEach(function (a) {
+        var ak = a.key;
+        if (ak === it.key || keys[ak] || !DATA.presets[ak]) return;
+        var ar = Number(DATA.presets[ak].rate) || 0, ap = Number(a.price) || 0;
+        if (ar >= rate + 0.15 && ap < price) {
+          if (!best || ar > best.ar) best = { ak: ak, ar: ar, name: a.name, price: ap };
+        }
+      });
+      if (best) { v = "swap"; t = best.ak; why = "AI 호명 " + pct1(rate) + " → 대안 " + best.name + " " + pct1(best.ar) + " (월 " + won(price - best.price) + " 절감)"; }
+      else if (rate < 0.20) { v = "cancel"; why = "AI 6곳 중 " + it.mentionedBy + "곳만 부름 (언급률 " + pct1(rate) + ")"; }
+      else { why = "AI 6곳 중 " + it.mentionedBy + "곳이 부름 (언급률 " + pct1(rate) + ") — 유지"; }
+    } else { why = "AI 6곳 중 " + it.mentionedBy + "곳이 부름 (언급률 " + pct1(rate) + ") — 유지"; }
+    return { v: v, t: t, why: why, label: LABEL[v] };
+  }
+  function evidenceStatic() {
+    return DATA.evidence_static || { flip_wins: 7, flip_total: 29, ratio: 193, overlap_yearly: 238560, skew_min_pct: 0, skew_max_pct: 0.79 };
+  }
+  function renderEvidence(v) {
+    v = v || buildView();
+    var rows = v.items.filter(function (x) { return x.hasInsight && x.rate !== null && x.rate !== undefined; });
+    var quiet = null, loud = null;
+    rows.forEach(function (x) {
+      var per = x.price > 0 ? x.rate * 100 * 1000 / x.price : 0;
+      var totM = 0, totT = 0;
+      (x.models || []).forEach(function (m) { totM += m.mentions || 0; totT += m.trials || 0; });
+      var rec = { x: x, per: per, m: totM, t: totT };
+      if (!quiet || per < quiet.per) quiet = rec;
+      if (!loud || x.rate > loud.x.rate) loud = rec;
+    });
+    var st = evidenceStatic();
+    var qEl = document.getElementById("ve-quiet");
+    if (qEl) qEl.innerHTML = quiet
+      ? '<span>AI 6곳이 가장 적게 부른 내 구독</span> <a href="/s/' + esc(quiet.x.key) + '/"><strong>' + esc(quiet.x.name) + '</strong></a> — 언급률 ' + pct1(quiet.x.rate) + '(' + quiet.m + '/' + quiet.t + ') · 1,000원당 ' + quiet.per.toFixed(2) + '%p · <a class="ext-link" href="' + esc(quiet.x.genrankUrl) + '" target="_blank" rel="noopener">GenRank.com ↗</a>'
+      : "구독표에 GenRank.com 색인 구독이 없습니다 — 아래에서 구독을 골라 주세요.";
+    var lEl = document.getElementById("ve-loud");
+    if (lEl) lEl.innerHTML = loud
+      ? '<span>AI 6곳이 가장 자주 부른 내 구독</span> <a href="/s/' + esc(loud.x.key) + '/"><strong>' + esc(loud.x.name) + '</strong></a> — 언급률 ' + pct1(loud.x.rate) + '(' + loud.m + '/' + loud.t + ') · 1,000원당 ' + loud.per.toFixed(2) + '%p · <a class="ext-link" href="' + esc(loud.x.genrankUrl) + '" target="_blank" rel="noopener">GenRank.com ↗</a>'
+      : "";
+    var keys = planKeys();
+    var titles = (DATA.overlap_rules || []).filter(function (r) {
+      return (r.keys || []).every(function (k) { return !!keys[k]; });
+    }).map(function (r) { return r.title; });
+    var oEl = document.getElementById("ve-overlap");
+    if (oEl) oEl.innerHTML = '<span>내 구독표의 겹침</span> ' + (titles.length ? esc(titles.join(" · ")) : "규칙상 겹침 없음") + ' — 숨은 중복 2쌍이면 연 ' + won(st.overlap_yearly);
+    var bEl = document.getElementById("ve-band");
+    if (bEl) bEl.innerHTML = 'GenRank.com 이번 주 교차 분석: <a href="#finding-flip">질문 반전 ' + st.flip_wins + '/' + st.flip_total + '</a> · <a href="#finding-price">1,000원당 호명 ' + Math.round(st.ratio) + '배</a> · <a href="#finding-skew">AI 격차 ' + pct(st.skew_min_pct) + '↔' + pct(st.skew_max_pct) + '</a> · <a href="#finding-dup">숨은 중복 연 ' + won(st.overlap_yearly) + '</a> → 부속서 A·B·C·D';
+  }
+  function renderReturn(v) {
+    var el = document.getElementById("verdict-return");
+    if (!el) return;
+    if (!v.items.length) { el.innerHTML = "<strong>다음에 다시 열 날:</strong> 구독을 고르면 결제 전날 밤을 알려 드립니다."; return; }
+    var cands = v.items.filter(function (x) { return x.nightDday >= 0; });
+    var nx = cands.length ? cands.slice().sort(function (a, b) { return a.nightDday - b.nightDday || b.price - a.price; })[0] : v.items[0];
+    var label = nx.nightDday >= 0 ? nx.nightLabel : ("다음 달 " + nx.day + "일 전날 밤 10시");
+    el.innerHTML = '<strong>다음에 다시 열 날:</strong> ' + esc(label) + ' (' + esc(nx.name) + ' 결제 전날) · 내 구독표는 이 브라우저에 저장되어 다음에 열면 그대로 이어집니다 · <a href="/calendar.ics?p=' + encodeURIComponent(encodePlan(state)) + '" download>전날 밤 10시 .ics 알림 받기</a>';
+  }
+
   function dueRowHTML(it) {
     var ext = it.genrankUrl ? ' · <a class="ext-link" href="' + esc(it.genrankUrl) + '" target="_blank" rel="noopener">GenRank.com ' + esc(it.name) + ' 페이지 ↗</a>' : "";
     var meta = it.hasInsight
-      ? "판결 참고: <a href=\"#appendix-e\">부속서 E</a>" + ext
+      ? esc(it.categoryName) + " " + it.rank + "위" + deltaTxt(it.delta) + " · AI 6곳 중 " + it.mentionedBy + "곳 언급 (" + pct(it.rate) + ") · <a href=\"#appendix-e\">부속서 E</a>" + ext
       : "직접 추가한 구독 · GenRank.com 색인 밖";
+    var sug = suggestFor(it, planKeys());
+    var sugHtml = sug ? '<span class="due-suggest">GenRank 제안: <strong>' + esc(sug.label) + '</strong> — ' + esc(sug.why) + '</span>' : "";
     var nameHtml = it.url ? '<a class="due-name" href="' + it.url + '">' + esc(it.name) + '</a>' : '<span class="due-name">' + esc(it.name) + '</span>';
     function seg(v, label) {
       return '<button type="button" data-act="decide" data-id="' + esc(it.id) + '" data-v="' + v + '" aria-pressed="' + (it.decision === v ? "true" : "false") + '">' + label + '</button>';
@@ -243,7 +320,7 @@
     }
     return '<li class="due-row urgency-' + it.urgency + '" data-id="' + esc(it.id) + '">' +
       '<div class="due-when"><span class="dday">' + esc(it.ddayLabel) + '</span><span class="due-date">' + esc(it.chargeLabel) + '</span><span class="due-night">' + esc(it.nightLabel) + '</span></div>' +
-      '<div class="due-main">' + nameHtml + '<span class="due-meta">' + meta + '</span></div>' +
+      '<div class="due-main">' + nameHtml + '<span class="due-meta">' + meta + '</span>' + sugHtml + '</div>' +
       '<div class="due-amount">' + won(it.price) + '</div>' +
       '<div class="seg seg-stamp" role="group" aria-label="' + esc(it.name) + ' 이번 달 도장">' + seg("keep", "유지 도장") + seg("cancel", "해지 도장") + seg("swap", "갈아타기 도장") + '</div>' +
       swap + '</li>';
@@ -461,6 +538,8 @@
     renderLedger(v);
     renderSim(v);
     renderVerdict(v);
+    renderEvidence(v);
+    renderReturn(v);
     if (!opts || opts.thermo !== false) renderThermo(v);
     updateIcsLink();
     renderCheckProgress();
@@ -473,6 +552,8 @@
     renderCheckProgress();
     renderSim();
     renderVerdict();
+    renderEvidence();
+    renderReturn(buildView());
 
     var simEl = document.getElementById("sim-months");
     if (simEl) simEl.addEventListener("input", function () { renderSim(); });
@@ -486,6 +567,26 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(function () { ok(true); }, function () { ok(false); });
         } else { ok(false); }
+        return;
+      }
+      if (ev.target.id === "draft-btn") {
+        var keys = planKeys();
+        var nKeep = 0, nCancel = 0, nSwap = 0;
+        var v0 = buildView();
+        v0.items.forEach(function (it) {
+          if (!it.key) return;
+          var sub = findPresetSub(it.key);
+          if (!sub) return;
+          var sug = suggestFor(it, keys);
+          if (!sug) return;
+          sub.v = sug.v;
+          if (sug.v === "swap" && sug.t) sub.t = sug.t; else delete sub.t;
+          if (sug.v === "keep") nKeep++; else if (sug.v === "cancel") nCancel++; else nSwap++;
+        });
+        commit();
+        refreshAll({ thermo: false });
+        var dst = document.getElementById("sim-status");
+        if (dst) dst.textContent = "GenRank.com " + (DATA.week_start || "") + " 근거로 도장 초안을 찍었습니다 — 유지 " + nKeep + " · 해지 " + nCancel + " · 갈아타기 " + nSwap + " (사유는 각 행의 「GenRank 제안」과 판결 참고 수치)";
         return;
       }
       if (ev.target.id === "svg-btn") {
@@ -616,6 +717,7 @@
       renderCallout(v2);
       renderSim(v2);
       renderVerdict(v2);
+      renderEvidence(v2);
       updateIcsLink();
       var row = document.querySelector('.due-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
       if (row) {

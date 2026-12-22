@@ -223,8 +223,24 @@ def main() -> None:
                 it["svg_status"] = page.locator("#sim-status").inner_text()
             except Exception as exc:  # noqa: BLE001
                 it["svg_download_err"] = f"ERR {exc}"
+            # v4: GenRank 근거로 도장 초안 찍기 + 판결 참고 수치
+            it["ve_quiet_initial"] = page.locator("#ve-quiet").inner_text()
+            it["ve_loud_initial"] = page.locator("#ve-loud").inner_text()
+            it["ve_overlap_initial"] = page.locator("#ve-overlap").inner_text()
+            it["ve_band_initial"] = page.locator("#ve-band").inner_text()
+            it["verdict_return_initial"] = page.locator("#verdict-return").inner_text()
+            page.locator("#draft-btn").click()
+            page.wait_for_timeout(400)
+            it["draft_status"] = page.locator("#sim-status").inner_text()
+            it["draft_ledger_saved"] = page.locator("#ledger-saved").inner_text()
+            it["draft_5y"] = page.locator("#verdict-5y").inner_text()
+            it["draft_verdict_no"] = page.locator("#verdict-no").inner_text()
+            it["draft_pressed"] = page.evaluate(
+                "() => Array.from(document.querySelectorAll('#due-list button[aria-pressed=\"true\"]'))"
+                ".map(b => b.dataset.id + ':' + b.dataset.v)")
             report["interactions"] = it
             page.screenshot(path=str(OUT / "mobile-home-after-stamps.png"), full_page=False)
+            page.screenshot(path=str(OUT / "mobile-home-after-draft.png"), full_page=True)
             ctx.close()
             browser.close()
     finally:

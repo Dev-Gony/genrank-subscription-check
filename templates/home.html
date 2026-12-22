@@ -59,6 +59,9 @@
         <p class="callout-big">구독표가 비어 있습니다. 아래 <a href="#plan">02 내 구독표</a>에서 쓰는 구독을 골라 주세요.</p>
       {% endif %}
     </div>
+    {% if next_return %}
+    <p class="verdict-return" id="verdict-return"><strong>다음에 다시 열 날:</strong> {{ next_return.night_label }} ({{ next_return.name }} 결제 전날) · 내 구독표는 이 브라우저에 저장되어 다음에 열면 그대로 이어집니다 · <a href="/calendar.ics?p={{ plan_token }}" download>전날 밤 10시 .ics 알림 받기</a></p>
+    {% endif %}
 
     <h2 class="verdict-subhead" id="verdict-due-title"><span>01-A</span> 오늘 밤 도장 찍을 결제 예고</h2>
     <ol id="due-list" class="due-list verdict-due" aria-labelledby="verdict-due-title">
@@ -72,7 +75,8 @@
         <div class="due-main">
           {% if it.url %}<a class="due-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>{% else %}<span class="due-name">{{ it.name }}</span>{% endif %}
           {% if it.has_insight %}
-          <span class="due-meta">판결 참고: <a href="#appendix-e">부속서 E</a> · <a class="ext-link" href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank.com {{ it.name }} 페이지 ↗</a></span>
+          <span class="due-meta">{{ it.category_name }} {{ it.rank }}위{% if it.rank_delta is not none %} · {% if it.rank_delta > 0 %}▲{{ it.rank_delta }}{% elif it.rank_delta < 0 %}▼{{ it.rank_delta|abs }}{% else %}순위 그대로{% endif %}{% endif %} · AI 6곳 중 {{ it.mentioned_by }}곳 언급 ({{ it.rate|pct }}) · <a href="#appendix-e">부속서 E</a> · <a class="ext-link" href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank.com {{ it.name }} 페이지 ↗</a></span>
+          {% set sug = suggestions.get(it.id) %}{% if sug %}<span class="due-suggest">GenRank 제안: <strong>{{ sug.label }}</strong> — {{ sug.why }}</span>{% endif %}
           {% else %}
           <span class="due-meta">직접 추가한 구독 · GenRank.com 색인 밖</span>
           {% endif %}
@@ -108,6 +112,16 @@
     <p class="verdict-equiv" id="verdict-equiv">{% if plan_view.saved_total %}{{ equiv.text }}{% else %}도장을 찍으면 이 돈이면 되는 것 — {{ equiv.text }}{% endif %}</p>
     <p class="fineprint">환산은 예시 기준입니다(월세 {{ equiv.rent_monthly|won }}/월, 제주 왕복 항공권 {{ equiv.flight_fare|won }}). 결제일·요금은 예시값이므로 <a href="#plan">02 내 구독표</a>에서 실제 카드 명세서 값으로 고치면 D-day와 판결이 바로 바뀝니다.</p>
 
+    <div class="verdict-evidence" id="verdict-evidence" aria-live="polite">
+      <p class="ve-kicker">판결 참고 수치 — 내 구독표 × GenRank.com {{ week_start }} ({{ week_label }}) · 출처: GenRank.com</p>
+      <ul class="ve-list">
+        <li id="ve-quiet">{% if evidence.quiet %}<span>AI 6곳이 가장 적게 부른 내 구독</span> <a href="/s/{{ evidence.quiet.key }}/"><strong>{{ evidence.quiet.name }}</strong></a> — 언급률 {{ evidence.quiet.rate|pct(1) }}({{ evidence.quiet.mentions }}/{{ evidence.quiet.trials }}) · 1,000원당 {{ '%.2f'|format(evidence.quiet.per) }}%p · <a class="ext-link" href="{{ evidence.quiet.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>{% else %}구독표에 GenRank.com 색인 구독이 없습니다 — 아래에서 구독을 골라 주세요.{% endif %}</li>
+        <li id="ve-loud">{% if evidence.loud %}<span>AI 6곳이 가장 자주 부른 내 구독</span> <a href="/s/{{ evidence.loud.key }}/"><strong>{{ evidence.loud.name }}</strong></a> — 언급률 {{ evidence.loud.rate|pct(1) }}({{ evidence.loud.mentions }}/{{ evidence.loud.trials }}) · 1,000원당 {{ '%.2f'|format(evidence.loud.per) }}%p · <a class="ext-link" href="{{ evidence.loud.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>{% endif %}</li>
+        <li id="ve-overlap"><span>내 구독표의 겹침</span> {% if evidence.rule_overlaps %}{{ evidence.rule_overlaps|join(' · ') }}{% else %}규칙상 겹침 없음{% endif %} — 숨은 중복 2쌍이면 연 {{ evidence.overlap_yearly|won }}</li>
+      </ul>
+      <p class="ve-findings" id="ve-band">GenRank.com 이번 주 교차 분석: <a href="#finding-flip">질문 반전 {{ evidence.flip_wins }}/{{ evidence.flip_total }}</a> · <a href="#finding-price">1,000원당 호명 {{ '%.0f'|format(evidence.ratio) }}배</a> · <a href="#finding-skew">AI 격차 {{ evidence.skew.min.pct|pct(0) }}↔{{ evidence.skew.max.pct|pct(0) }}</a> · <a href="#finding-dup">숨은 중복 연 {{ evidence.overlap_yearly|won }}</a> → 부속서 A·B·C·D</p>
+    </div>
+
     <div class="sim" id="sim">
       <div class="sim-main">
         <p class="sim-kicker">이 결정을 유지하면 — 기간별 누적 절감</p>
@@ -136,7 +150,8 @@
     </div>
 
     <div class="actions verdict-actions">
-      <a class="btn btn-primary" id="ics-link" href="/calendar.ics?p={{ plan_token }}" download>해지 D-day 캘린더(.ics) 받기</a>
+      <button type="button" class="btn btn-primary" id="draft-btn">GenRank 근거로 도장 초안 찍기</button>
+      <a class="btn" id="ics-link" href="/calendar.ics?p={{ plan_token }}" download>해지 D-day 캘린더(.ics) 받기</a>
       <button type="button" class="btn" id="verdict-copy">판결서 문구 복사</button>
       <button type="button" class="btn" id="svg-btn">판결서 SVG 카드 저장</button>
       <button type="button" class="btn btn-ghost" id="card-btn">결정 카드 PNG 저장</button>

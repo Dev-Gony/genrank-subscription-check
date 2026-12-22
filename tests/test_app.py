@@ -145,10 +145,13 @@ def test_home_ssr_content(client):
     assert 'application/ld+json' in html
     assert "noindex" not in html.lower()
     assert "grk_" not in html
-    # 첫 화면 주인공은 판결서 — 예전 히어로의 순위 요약(7/29 · 193배 · 0↔79%)은 첫 화면에서 빠지고 부속서에만 있다
+    # 첫 화면 주인공은 판결서 — 예전 히어로의 별도 발견 요약 블록은 없고, GenRank 근거는 판결서 안에 통합
     assert "hero-findings" not in html
     hero = html.split('id="verdict"')[1].split("</section>")[0]
-    assert "193배" not in hero and "0% ↔ 79%" not in hero
+    for needle in ["verdict-evidence", "판결 참고 수치", "GenRank 제안", "GenRank 근거로 도장 초안 찍기",
+                   "AI 6곳 중 6곳 언급 (78%)", "질문 반전 7/29", "1,000원당 호명 193배", "0%↔79%",
+                   "숨은 중복 연 238,560원", "다음에 다시 열 날"]:
+        assert needle in hero, needle
 
 
 def test_home_with_encoded_plan_personalizes(client):
@@ -380,6 +383,29 @@ def test_home_inline_css_and_screenshots(client):
     for needle in ["디자인 사양 실측표", "scrollWidth 390 = innerWidth 390", "WCAG", "15.44:1", "4.95:1",
                    "타이포 위계", "터치 타깃", "44px"]:
         assert needle in html, needle
+
+
+def test_verdict_suggestions_and_evidence_from_genrank(app, edition):
+    from app import _suggest_decisions, _verdict_evidence
+    from genrank.edition import build_plan_view, seed_plan
+    from genrank.insights import Insights
+    view = build_plan_view(edition, seed_plan(), date(2026, 12, 22))
+    sug = _suggest_decisions(view, edition)
+    assert sug["netflix"]["v"] == "keep" and "78.0%" in sug["netflix"]["why"]
+    assert sug["youtube-premium"]["v"] == "swap" and sug["youtube-premium"]["t"] == "youtube-music"
+    assert sug["chatgpt-plus"]["v"] == "cancel" and "0.04%p" in sug["chatgpt-plus"]["why"]
+    assert sug["melon"]["v"] == "keep"
+    assert sug["coupang-wow"]["v"] == "keep"
+    ev = _verdict_evidence(view, Insights(edition).data())
+    assert ev["quiet"]["name"] == "ChatGPT Plus" and round(ev["quiet"]["per"], 2) == 0.04
+    assert ev["loud"]["name"] == "넷플릭스" and round(ev["loud"]["rate"], 3) == round(131 / 168, 3)
+    assert any("멜론" in t for t in ev["rule_overlaps"])
+    assert ev["flip_wins"] == 7 and ev["flip_total"] == 29 and ev["overlap_yearly"] == 238560
+    # 유튜브 뮤직을 넣으면 번돌 겹침으로 해지 제안
+    plan = seed_plan()
+    plan["s"].append({"k": "youtube-music", "p": 11990, "d": 27, "v": ""})
+    sug2 = _suggest_decisions(build_plan_view(edition, plan, date(2026, 12, 22)), edition)
+    assert sug2["youtube-music"]["v"] == "cancel" and "겹침" in sug2["youtube-music"]["why"]
 
 
 def test_verdict_case_no_changes_with_stamp():

@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -30,11 +30,11 @@ from genrank.client import AuthError, GenRankError, LiveGenRankClient
 from genrank.cache import CacheStore
 from genrank.config import (APP_NAME, APP_TAGLINE, ATTRIBUTION, BASE_DIR, CATEGORIES, CATEGORY_BY_KEY,
                             CHECKLIST, GENRANK_API_DOCS, GENRANK_CONTEST, GENRANK_HOME, GENRANK_METHODOLOGY,
-                            GROUPS, MODEL_SHORT, PRESET_BY_ENTITY, PRESET_BY_KEY, PRESETS, RANK_DISCLAIMER,
-                            SEED_PLAN, SUB_CHECKS, Settings)
+                            GROUPS, MODEL_SHORT, OVERLAP_RULES, PRESET_BY_ENTITY, PRESET_BY_KEY, PRESETS,
+                            RANK_DISCLAIMER, SEED_PLAN, SUB_CHECKS, Settings)
 from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full_ko, date_ko, decode_plan,
-                             delta_label, encode_plan, josa, pct, seed_plan, trend_svg, verdict_card_svg,
-                             verdict_case_no, verdict_equivalents, won)
+                             delta_label, encode_plan, josa, next_billing_date, pct, seed_plan, trend_svg,
+                             verdict_card_svg, verdict_case_no, verdict_equivalents, won)
 from genrank.insights import Insights
 from genrank.weekly import load_cached_edition, refresh_if_newer
 
@@ -81,6 +81,98 @@ class _InsightsProxy:
 
     def data(self) -> dict:
         return self._store["insights"].data()
+
+
+def _suggest_decisions(view: dict, edition: Edition) -> dict:
+    """GenRank.com 데이터(언급률·1,000원당 호명·대안)와 내 구독표로 도장 초안을 계산한다."""
+    keys = {x["key"] for x in view["rows"] if x.get("key")}
+    out: dict = {}
+    for it in view["rows"]:
+        k = it.get("key")
+        if not k or not it.get("has_insight"):
+            continue
+        rate = it.get("rate") or 0.0
+        price = it.get("price") or 0
+        per = (rate * 100 * 1000 / price) if price else 0.0
+        v, t, why = "keep", None, ""
+        if k == "youtube-music" and "youtube-premium" in keys:
+            v, why = "cancel", "유튜브 프리미엄에 들어 있는 번들 — 겹침"
+        elif k == "coupang-play" and "coupang-wow" in keys:
+            v, why = "cancel", "쿠팡 와우에 들어 있는 번들 — 겹침"
+        elif per < 0.5:
+            v, why = "cancel", f"1,000원당 호명 {per:.2f}%p — 가장 비싼데 AI가 거의 부르지 않음"
+        elif rate < 0.30:
+            best = None
+            for a in it.get("alt_presets") or []:
+                ak = a["key"]
+                if ak == k or ak in keys:
+                    continue
+                ar = edition.insight(ak)["matrix"]["rate"] if ak in PRESET_BY_KEY else None
+                if ar is not None and ar >= rate + 0.15 and a["price"] < price:
+                    if best is None or ar > best[0]:
+                        best = (ar, ak, a["name"], a["price"])
+            if best:
+                v, t = "swap", best[1]
+                why = f"AI 호명 {rate * 100:.1f}% → 대안 {best[2]} {best[0] * 100:.1f}% (월 {price - best[3]:,}원 절감)"
+            elif rate < 0.20:
+                v, why = "cancel", f"AI 6곳 중 {it['mentioned_by']}곳만 부름 (언급률 {rate * 100:.1f}%)"
+            else:
+                why = f"AI 6곳 중 {it['mentioned_by']}곳이 부름 (언급률 {rate * 100:.1f}%) — 유지"
+        else:
+            why = f"AI 6곳 중 {it['mentioned_by']}곳이 부름 (언급률 {rate * 100:.1f}%) — 유지"
+        out[it["id"]] = {"v": v, "t": t, "why": why,
+                         "label": {"keep": "유지", "cancel": "해지", "swap": "갈아타기"}[v]}
+    return out
+
+
+def _next_return(view: dict, today: date) -> dict | None:
+    """「다음에 다시 열 날」 — 오늘 이후 가장 가까운 결제 전날 밤. 오늘 결제인 구독은 다음 달 전날 밤으로."""
+    rows = view.get("rows") or []
+    if not rows:
+        return None
+    cands = [x for x in rows if x.get("night_dday", 1) >= 0]
+    if cands:
+        n = min(cands, key=lambda x: (x["night_dday"], -(x.get("price") or 0), x["name"]))
+        return {"name": n["name"], "night_label": n["night_label"], "night_dday": n["night_dday"]}
+    n = rows[0]
+    first_next = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+    charge = next_billing_date(first_next, n["day"])
+    night = charge - timedelta(days=1)
+    return {"name": n["name"], "night_label": f"{date_ko(night)} 밤 10시", "night_dday": (night - today).days}
+
+
+def _verdict_evidence(view: dict, findings: dict) -> dict:
+    """주문(主文) 옆에 바로 보이는 「내 구독표 × GenRank.com」 판결 참고 수치."""
+    rows = [x for x in view["rows"] if x.get("has_insight") and x.get("rate") is not None]
+
+    def per(x):
+        return (x["rate"] * 100 * 1000 / x["price"]) if x.get("price") else 0.0
+
+    def pack(x) -> dict:
+        return {
+            "key": x["key"], "name": x["name"], "rate": x["rate"],
+            "mentioned_by": x["mentioned_by"], "of_models": x["of_models"],
+            "mentions": sum(m["mentions"] for m in (x.get("models") or [])),
+            "trials": sum(m["trials"] for m in (x.get("models") or [])),
+            "per": per(x), "price": x["price"],
+            "genrank_url": x.get("genrank_url"),
+        }
+
+    quiet = min(rows, key=per) if rows else None
+    loud = max(rows, key=lambda x: x["rate"]) if rows else None
+    qf = findings["question_flip"]
+    pm = findings["price_map"]
+    sk = findings["model_skew"]
+    top = sk["items"][0] if sk.get("items") else None
+    return {
+        "quiet": pack(quiet) if quiet else None,
+        "loud": pack(loud) if loud else None,
+        "rule_overlaps": [o["title"] for o in view["overlaps"] if o.get("type") == "rule"],
+        "flip_wins": qf["total_leader_wins"], "flip_total": qf["total_questions"],
+        "ratio": pm["ratio"], "overlap_yearly": findings["overlaps"]["total_yearly"],
+        "skew": ({"name": top["name"], "min": top["min"], "max": top["max"], "spread": top["spread_pct"]}
+                 if top else None),
+    }
 
 
 def create_app(settings: Settings | None = None, edition: Edition | None = None) -> Flask:
@@ -166,6 +258,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 "rank": ins["primary"]["rank"], "total": ins["primary"]["total"], "delta": ins["primary"]["delta"],
                 "rate": ins["matrix"]["rate"], "mentioned_by": ins["matrix"]["mentioned_by"],
                 "of_models": ins["matrix"]["of_models"],
+                "mentions": ins["matrix"]["total_mentions"], "trials": ins["matrix"]["total_trials"],
                 "models": [{"short": m["short"], "mentions": m["mentions"], "trials": m["trials"], "pct": m["pct"]}
                            for m in ins["matrix"]["models"]],
                 "alt_presets": [{"key": a["preset_key"], "name": a["name"], "price": PRESET_BY_KEY[a["preset_key"]]["price"]}
@@ -181,6 +274,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "attribution": ATTRIBUTION, "seed": is_seed, "today": _today().isoformat(),
             "today_label": date_full_ko(_today()) + " 밤",
             "equivalents": {"rent_monthly": 600000, "flight_fare": 120000},
+            "overlap_rules": [{"keys": r["keys"], "title": r["title"]} for r in OVERLAP_RULES],
             "presets": presets_data, "plan": plan,
             "checklist": CHECKLIST, "sub_checks": SUB_CHECKS,
         }
@@ -202,8 +296,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         title = "구독 판결서 — 결제 전날 밤, 1인가구 구독 유지·해지 판결"
         desc = ("결제일과 쓰는 구독을 넣고 오늘 밤 유지 도장·해지 도장·갈아타기 도장을 찍으면 "
                 "즉석 판결서 번호, 연·5년 누적 절감액(월세·항공권 환산), 해지 D-day 캘린더(.ics), "
-                "공유용 판결서 SVG 카드가 실시간으로 만들어집니다. 판결 근거는 GenRank.com "
-                f"{edition.week_start} 주차 측정값(질문 반전·1,000원당 호명·AI 격차·숨은 중복)이며 출처: GenRank.com.")
+                "공유용 판결서 SVG 카드가 실시간으로 만들어집니다. 「GenRank 근거로 도장 초안 찍기」와 "
+                "내 구독 중 AI 6곳이 가장 적게·가장 자주 부른 구독·1,000원당 호명 같은 판결 참고 수치도 "
+                f"GenRank.com {edition.week_start} 주차 측정값에서 계산하며 출처: GenRank.com을 표시합니다.")
         verdict_no = verdict_case_no(plan, today)
         verdict_svg = verdict_card_svg(view, case_no=verdict_no, today=today, week_start=edition.week_start,
                                        week_label=edition.week_label, methodology_version=edition.methodology_version)
@@ -234,10 +329,20 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
         findings = insights.data()
         equiv = verdict_equivalents(view["saved_yearly"])
+        evidence = _verdict_evidence(view, findings)
+        suggestions = _suggest_decisions(view, edition)
+        next_return = _next_return(view, today)
+        client["evidence_static"] = {
+            "flip_wins": evidence["flip_wins"], "flip_total": evidence["flip_total"],
+            "ratio": evidence["ratio"], "overlap_yearly": evidence["overlap_yearly"],
+            "skew_min_pct": evidence["skew"]["min"]["pct"] if evidence.get("skew") else None,
+            "skew_max_pct": evidence["skew"]["max"]["pct"] if evidence.get("skew") else None,
+        }
         return render_template(
             "home.html", page="home", plan=plan, plan_view=view, plan_token=encoded, is_seed=is_seed,
             client_data=client, picker_groups=picker_groups, findings=findings,
             verdict_no=verdict_no, verdict_svg=verdict_svg, equiv=equiv,
+            evidence=evidence, suggestions=suggestions, next_return=next_return,
             meta=_meta(title, desc, "og-home.png", "/", jsonld),
         )
 
