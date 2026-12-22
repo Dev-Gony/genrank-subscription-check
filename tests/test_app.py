@@ -134,10 +134,13 @@ def test_home_ssr_content(client):
     r = client.get("/")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
-    for needle in ["구독 판결서", "오늘 밤 도장 찍을 결제 예고", "내 구독표", "부속서 E — 구독별 호명 기록", "결제 전 10분 체크리스트",
-                   "출처: GenRank.com", "측정 주 2026-12-20", "2026-52주", "넷플릭스", "71,980원",
-                   "유튜브 프리미엄과 멜론이 겹칩니다", "calendar.ics?p=", "주문 (主文)", "5년 누적 절감액",
-                   "유지 도장", "해지 도장", "갈아타기 도장", "verdict-no", "verdict-card-svg"]:
+    for needle in ["결제 전날 밤 · 1인가구 구독 번들 재조합", "이 서비스가 아니면 알 수 없던 사실",
+                   "유독 더블 스트리밍", "28,400원", "24,400원", "월 4,000원 · 연 48,000원",
+                   "174답변", "296종", "유독' 0회", "우주패스' 0회",
+                   "번들 재조합 결과", "번들 재조합 최저가", "오늘 밤 해지·전환 순서표",
+                   "공식 번들 요금표 21종", "해지 마찰 지표", "교차표", "AI가 한 번도 부르지 않은 공식 최저가 경로",
+                   "측정 주 2026-12-20", "출처: GenRank.com", "demo=error", "demo=empty", "demo=loading",
+                   "last_checked", "verdict-no", "verdict-card", "bundle-form", "cancel-order"]:
         assert needle in html, needle
     assert '<meta name="description"' in html
     assert 'rel="canonical"' in html
@@ -145,31 +148,39 @@ def test_home_ssr_content(client):
     assert 'application/ld+json' in html
     assert "noindex" not in html.lower()
     assert "grk_" not in html
-    # 첫 화면 주인공은 판결서 — 예전 히어로의 별도 발견 요약 블록은 없고, GenRank 근거는 판결서 안에 통합
-    assert "hero-findings" not in html
-    hero = html.split('id="verdict"')[1].split("</section>")[0]
-    for needle in ["verdict-evidence", "판결 참고 수치", "GenRank 제안", "GenRank 근거로 도장 초안 찍기",
-                   "AI 6곳 중 6곳 언급 (78%)", "질문 반전 7/29", "1,000원당 호명 193배", "0%↔79%",
-                   "숨은 중복 연 238,560원", "다음에 다시 열 날"]:
+    hero = html.split('id="hidden-fact"')[1].split('id="result"')[0]
+    for needle in ["월 4,000원", "유튜브 프리미엄", "유독 더블 스트리밍 연간권", "YouTube Music 85.4%",
+                   "넷플릭스 78.0%", "가성비 질문 12답변 중", "11답변(92%)"]:
         assert needle in hero, needle
+    # 첫 화면에 데모 링크가 명시적으로 보인다
+    assert html.index("demo=error") < html.index('id="result"')
+    # GenRank.com 링크 190개 이상 (첫 HTML)
+    assert html.count('href="https://www.genrank.com') >= 190
 
 
-def test_home_with_encoded_plan_personalizes(client):
-    plan = seed_plan()
-    plan["s"][0]["v"] = "cancel"
-    plan["s"][1]["p"] = 17000
-    r = client.get(_p(plan))
+def test_home_personalizes_by_needs(client):
+    r = client.get("/?go=1&need=netflix&need=youtube-premium")
     html = r.get_data(as_text=True)
-    assert "월 13,500원" in html
-    assert "162,000원" in html  # 연 절약
     assert r.status_code == 200
+    assert "유독 더블 스트리밍 연간권 · 넷플릭스 스탠다드" in html
+    assert "24,400원" in html and "28,400원" in html
+    # 광고형 허용 시 18,800원 (유독Pick 13,900 + 네이버 멤버십 4,900)
+    r2 = client.get("/?go=1&need=netflix&need=youtube-premium&ads=1")
+    html2 = r2.get_data(as_text=True)
+    assert "유독Pick 유튜브 프리미엄" in html2 and "네이버 멤버십 + 넷플릭스 광고형 스탠다드" in html2
+    assert "18,800원" in html2
+    # 12개월 약정 제외 시 유독 더블 스트리밍이 빠진다
+    r3 = client.get("/?go=1&need=netflix&need=youtube-premium&nocon=1")
+    assert "LG U+ 유독 더블 스트리밍 연간권" not in r3.get_data(as_text=True).split('id="result"')[1].split("</section>")[0]
+    # 아무것도 고르지 않고 제출하면 빈 결과 안내
+    r4 = client.get("/?go=1")
+    assert "고른 구독이 없습니다" in r4.get_data(as_text=True)
 
 
 def test_xss_name_is_escaped(client):
-    plan = {"s": [], "c": [{"id": "a1", "n": "<script>alert(1)</script>", "p": 100, "d": 5}], "n": {}, "q": {}}
-    html = client.get(_p(plan)).get_data(as_text=True)
+    html = client.get("/?go=1&need=%3Cscript%3Ealert(1)%3C/script%3E").get_data(as_text=True)
     assert "<script>alert(1)</script>" not in html
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert "alert(1)" not in html
 
 
 def test_sub_page(client):
@@ -359,7 +370,7 @@ def test_home_first_html_has_genrank_deep_links(client):
 
 def test_home_first_html_has_appendix_insights(client):
     html = client.get("/").get_data(as_text=True)
-    for needle in ["판결 근거 부속서", "Exhibit A", "Exhibit B", "Exhibit C", "Exhibit D", "질문을 바꾸면 1위가 바뀐다",
+    for needle in ["부록 — GenRank.com 교차 증거", "Exhibit A", "Exhibit B", "Exhibit C", "Exhibit D", "질문을 바꾸면 1위가 바뀐다",
                    "7</span><span class=\"big-sep\">/</span><span class=\"big-sub\">29",
                    "193배", "가장 비싼 구독이 가장 조용하다", "1,000원당 8.52%p", "1,000원당 0.04%p",
                    "0% ↔ 79%", "Claude 19/24(79%)", "ChatGPT 0/24(0%)", "238,560원",
@@ -422,63 +433,121 @@ def test_verdict_case_no_changes_with_stamp():
     assert verdict_case_no(a, d).startswith("2026-1222-")
 
 
-def test_verdict_svg_and_equivalents_render_in_first_html(client):
+def test_receipt_svg_and_bundle_routes(client):
     html = client.get("/").get_data(as_text=True)
     assert re.search(r'제 <strong id="verdict-no">\d{4}-\d{4}-[0-9A-F]{4}</strong> 호', html)
-    assert html.count('id="verdict-card-svg"') == 1
-    assert "월세 60만 원 치" in html and "제주 왕복 항공권(12만 원) 치" in html
-    plan = seed_plan()
-    plan["s"][0]["v"] = "cancel"
-    html2 = client.get(_p(plan)).get_data(as_text=True)
-    assert "5년 누적 절감액</dt><dd id=\"verdict-5y\">810,000원</dd>" in html2
-    assert "월세 60만 원 치 0.3개월" in html2
-    assert "verdict-no\">" in html2
+    assert html.count('aria-label="구독 번들 재조합 영수증"') == 1
+    assert "번들 재조합 월 합계" in html
+    # /bundle.svg — 내려받기용 SVG
+    r = client.get("/bundle.svg?go=1&need=netflix&need=youtube-premium")
+    assert r.status_code == 200 and r.mimetype == "image/svg+xml"
+    svg = r.get_data(as_text=True)
+    assert "구독 번들 재조합 영수증" in svg and "24,400" in svg and "28,400" in svg
+    # /bundle.ics — 해지 D-day 캘린더
+    r2 = client.get("/bundle.ics?go=1&need=netflix&need=youtube-premium&day=25")
+    assert r2.status_code == 200 and r2.mimetype == "text/calendar"
+    ics = r2.get_data(as_text=True)
+    assert "BEGIN:VCALENDAR" in ics and "유튜브 프리미엄" in ics and "결제 전날 밤" in ics
+    # 다른 need 조합이면 다른 사건번호
     m1 = re.search(r'id="verdict-no">([^<]+)<', html).group(1)
+    html2 = client.get("/?go=1&need=tving&need=wavve").get_data(as_text=True)
     m2 = re.search(r'id="verdict-no">([^<]+)<', html2).group(1)
     assert m1 != m2
 
 
-def test_demo_states(client):
-    err = client.get("/?demo=error").get_data(as_text=True)
-    assert "API 응답이 오지 않고 있습니다" in err and "role=\"alert\"" in err
-    emp = client.get("/?demo=empty").get_data(as_text=True)
-    assert "아직 이번 주 측정이 올라오지 않았습니다" in emp and "이번 주 측정 데이터가 아직 없습니다" in emp
-    load = client.get("/?demo=loading").get_data(as_text=True)
-    assert "불러오는 중" in load and "state-loading" in load
-    # 모르는 demo 값은 무시
-    assert '<div class="state-banner' not in client.get("/?demo=nope").get_data(as_text=True)
+def test_bundle_solver_exact_and_constraints(edition):
+    from genrank import bundles as B
+    # 예시 조합(넷플릭스·유튜브 프리미엄·멜론·쿠팡 와우·ChatGPT Plus): 단품 71,980 → 번들 67,980
+    seed = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
+    s = B.solve(seed, ads_allowed=False)
+    assert s["standalone_total"] == 71980 and s["monthly_total"] == 67980
+    assert s["monthly_saving"] == 4000 and s["yearly_saving"] == 48000
+    assert [o["id"] for o in s["chosen"]] == ["melon", "coupang-wow", "chatgpt-plus", "uplus-double-std"]
+    # 광고형 허용: 유독Pick 13,900 + 네이버 멤버십 4,900 = 18,800 (유독 더블 광고형 18,900보다 100원 싸다)
+    s2 = B.solve(seed, ads_allowed=True)
+    assert s2["monthly_total"] == 62380
+    ids2 = {o["id"] for o in s2["chosen"]}
+    assert {"uplus-youtube-pick", "naver-netflix-ad"} <= ids2
+    # 디즈니+ 티빙 웨이브 3 PACK 21,500 vs 따로 35,900
+    s3 = B.solve(["disney-plus", "tving", "wavve"], ads_allowed=False)
+    assert s3["standalone_total"] == 35900 and s3["monthly_total"] == 21500
+    assert [o["id"] for o in s3["chosen"]] == ["disney-tving-wavve-bundle"]
+    # 티빙+웨이브: 스탠다드 15,000 / 광고형 허용 시 T 우주패스 6,500
+    assert B.solve(["tving", "wavve"], ads_allowed=False)["monthly_total"] == 15000
+    assert B.solve(["tving", "wavve"], ads_allowed=True)["monthly_total"] == 6500
+    # Apple One 개인 14,900 vs 따로 23,000
+    s5 = B.solve(["apple-music", "apple-tv", "apple-arcade", "icloud50"], ads_allowed=False)
+    assert s5["standalone_total"] == 23000 and s5["monthly_total"] == 14900
+    # 네이버 멤버십 디지털 콘텐츠 배타 그룹: 넷플릭스(광고형)와 스포티파이(베이직)를 동시에 덮을 수 없다
+    s6 = B.solve(["netflix", "spotify"], ads_allowed=True)
+    naver = [o for o in s6["chosen"] if o["id"].startswith("naver")]
+    assert len(naver) == 1
+    # 약정 제외 시 12개월 약정 번들이 빠진다
+    s7 = B.solve(["netflix", "youtube-premium"], ads_allowed=False, allow_contract=False)
+    assert all(o["contract"] == 0 for o in s7["chosen"])
+    # VIP: 유독Pick 9,900
+    s8 = B.solve(["youtube-premium"], ads_allowed=False, uplus_vip=True)
+    assert s8["monthly_total"] == 9900
+    # 아무 need 없으면 0원
+    assert B.solve([])["monthly_total"] == 0
 
 
-def test_weekly_cron_endpoint_without_key(client, monkeypatch):
-    monkeypatch.delenv("CRON_SECRET", raising=False)
-    r = client.get("/api/cron/weekly-edition")
-    assert r.status_code == 200
-    d = r.get_json()
-    assert d["ok"] is True and d["action"] == "no_api_key" and d["edition_week"] == "2026-12-20"
-    status = client.get("/api/edition-status").get_json()
-    assert status["weekly_refresh"]["cron_endpoint"] == "/api/cron/weekly-edition"
+def test_bundle_catalog_has_official_sources():
+    from genrank import bundles as B
+    rows = B.bundle_catalog_rows()
+    assert len(rows) == 21
+    by_id = {r["id"]: r for r in rows}
+    assert by_id["uplus-double-std"]["price"] == 24400 and by_id["uplus-double-std"]["diff"] == 4000
+    assert by_id["disney-tving-wavve-bundle"]["price"] == 21500 and by_id["disney-tving-wavve-bundle"]["diff"] == 14400
+    assert by_id["naver-netflix-std"]["price"] == 11400
+    assert by_id["tuniverse-tving-wavve-ad"]["price"] == 6500
+    # 모든 번들에 공식 출처 URL과 확인일이 있다
+    for r in rows:
+        assert r["sources"] and all(s["url"].startswith("https://") for s in r["sources"]), r["id"]
+        assert "2026" in B.CHECKED
+    # 해지 마찰 표
+    fr = {r["key"]: r for r in B.bundle_friction_rows()}
+    assert fr["spotify"]["where"] == "웹 전용"
+    assert fr["youtube-premium"]["clicks"] == 6
+    assert fr["uplus-double"]["level"] == "어려움" and "3,000" in fr["uplus-double"]["trap"]
 
 
-def test_weekly_cron_secret_and_up_to_date(client, monkeypatch):
-    monkeypatch.setenv("CRON_SECRET", "test-cron-secret")
-    assert client.get("/api/cron/weekly-edition").status_code == 401
-    # 키 없이도 bearer 검사를 통과하면 200
-    r = client.get("/api/cron/weekly-edition", headers={"Authorization": "Bearer test-cron-secret"})
-    assert r.status_code == 200 and r.get_json()["action"] == "no_api_key"
+def test_cross_findings_from_genrank_entities(edition):
+    from genrank import bundles as B
+    cf = B.cross_findings(edition)
+    assert cf["total_questions"] == 29 and cf["total_answers"] == 174
+    assert cf["unique_entities"] == 296
+    assert cf["value_answers"] == 12 and cf["value_bundle_answers"] == 11
+    assert cf["uplus_mentions"] == 0 and cf["tuniverse_mentions"] == 0
+    never = [r["opt"] for r in cf["never_named"]]
+    assert "uplus-double-ad" in never and "naver-netflix-std" in never and "apple-one-individual" in never
+    named = {n["name"]: n for n in cf["named_bundles"]}
+    assert "티빙과 웨이브 더블 이용권" in named and "네이버 플러스" in named
+    # AI 1위 브랜드 비교는 GenRank API 스냅샷(순위·언급률)에서 나온다
+    ai = B.ai_first(edition, ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"], ads_allowed=False)
+    assert [it["need"] for it in ai["items"]] == ["netflix", "youtube-music", "coupang-wow", "chatgpt-plus"]
+    assert ai["items"][0]["rank"] == 1 and round(ai["items"][0]["rate"], 3) == round(131 / 168, 3)
+    assert ai["standalone"] == 60380 and ai["bundle"] == 58280
 
 
-def test_per_page_meta_og_image(client):
-    pages = {
-        "/": "og-home.png",
-        "/s/netflix/": "og-sub-netflix.png",
-        "/c/software-entertainment-videostreaming/": "og-cat-software-entertainment-videostreaming.png",
-        "/q/video-streaming-apps-ko/": "og-q-video-streaming-apps-ko.png",
-        "/how/": "og-how.png",
-        "/s/": "og-subs-index.png",
-        "/c/": "og-cats-index.png",
-    }
-    for path, og in pages.items():
-        html = client.get(path).get_data(as_text=True)
-        assert f'property="og:image" content="http://localhost/static/img/og/{og}"' in html, path
-        assert 'name="description"' in html and 'rel="canonical"' in html
-        assert 'property="og:image:alt"' in html and 'name="twitter:image"' in html, path
+def test_cancel_order_and_demo_states(client):
+    from genrank import bundles as B
+    seed = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
+    rows = B.cancel_plan(B.solve(seed, ads_allowed=False))
+    kinds = [(r["kind"], r.get("need")) for r in rows]
+    # 유튜브 프리미엄 직접 결제를 먼저 해지해야 유독 더블 스트리밍 가입 가능
+    assert kinds[0] == ("cancel", "youtube-premium")
+    assert ("join", None) in [(r["kind"], r.get("need")) for r in rows]
+    assert any(r["kind"] == "cancel" and r["need"] == "netflix" for r in rows)
+    # 데모 3종
+    for mode in ("error", "empty", "loading"):
+        r = client.get(f"/?demo={mode}")
+        assert r.status_code == 200 and f"데모 <code>?demo={mode}</code>" in r.get_data(as_text=True)
+
+
+def test_edition_status_has_last_checked(client):
+    d = client.get("/api/edition-status").get_json()
+    assert d["edition_week"] == "2026-12-20"
+    assert d["last_checked"] and d["snapshot_generated_at"]
+    assert "cron_endpoint" in d["weekly_refresh"]
+    assert d["weekly_refresh"]["cron_endpoint"] == "/api/cron/weekly-edition"

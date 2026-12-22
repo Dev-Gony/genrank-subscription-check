@@ -4,9 +4,33 @@
 <header class="cat-hero">
   <p class="kicker">방법·출처·API·개인정보</p>
   <h1>이 도구는 어떻게 데이터를 쓰나</h1>
-  <p class="lede">구독 판결서는 매달 카드 결제일 전날 밤, 내일 빠져나갈 구독에 <strong>유지·해지·갈아타기 도장</strong>을 찍어 10분 안에 결정을 끝내도록 만든 개인 도구입니다. 순위를 감상하는 화면이 아니라 <strong>오늘 밤의 판결</strong>을 돕는 화면이라, GenRank.com의 주간 측정값을 내 결제일·요금·도장과 겹쳐 씁니다.</p>
+  <p class="lede"><strong>구독 번들 재조합</strong>은 매달 카드 결제일 전날 밤, 쓰는 구독을 한국 공식 번들 요금제(네이버 멤버십 업그레이드·유독 더블 스트리밍·티빙×웨이브·디즈니+ 티빙 웨이브·쿠팡 와우·Apple One 등)로 다시 짜서 <strong>최저가 조합·아끼는 돈·해지 순서(클릭 수)</strong>를 즉석에서 계산하는 개인 도구입니다. GenRank.com의 주간 측정값(AI 6곳 언급률·순위·답변 엔티티)과 공식 요금표를 겹쳐, AI가 말하지 않은 최저가 경로까지 찾아냅니다.</p>
   <p class="source-line">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
 </header>
+
+<section class="sheet" id="bundle-method">
+  <div class="sheet-head"><span class="num">00</span><h2>v5 — 구독 번들 재조합은 어떻게 계산하나</h2><span class="sheet-note">공식 요금표 {{ checked_day }} 확인 · GenRank.com {{ week_start }}</span></div>
+  <ul class="how-list">
+    <li><strong>입력:</strong> 고른 구독(need) · 광고형 허용 · 12개월 약정 포함 여부 · LG U+ VIP 여부 · 결제일. 로그인 없이 주소(<code>?go=1&amp;need=…</code>)로만 다룹니다.</li>
+    <li><strong>요금 데이터(외부):</strong> 한국 공식 번들 요금제 21종과 단품 요금 {{ checked_day }} 공식 페이지 확인값. 모든 값에 공식 출처 URL을 붙였습니다(아래 표).</li>
+    <li><strong>정확 조합 탐색:</strong> 고른 구독을 모두 덮는 단품·번들 조합을 빠짐없이 탐색(메모이제이션 DP · 배타 그룹: 네이버 멤버십 디지털 콘텐츠는 월 1개)해 월 합계가 가장 작은 조합을 고릅니다. 등급(광고형·베이직·스탠다드·프리미엄)이 요구 등급 이상이어야 덮은 것으로 봅니다.</li>
+    <li><strong>GenRank.com 교차:</strong> 같은 카테고리를 GenRank.com 주간 1위 브랜드로 채웠을 때의 단품·번들 가격, 그리고 질문 29개 × AI 6곳 = 174답변의 응답별 엔티티에서 센 ‘AI가 부른 번들·통신사’와 공식 요금표를 교차합니다.</li>
+    <li><strong>해지 마찰:</strong> 서비스별 해지 채널·경로·클릭 수·함정(예: 스포티파이는 웹 전용, 유독 더블 스트리밍은 유튜브 직접 결제 중이면 즉시 가입 불가·12개월 약정 할인반환금 3,000원×경과 개월).</li>
+    <li><strong>해지 순서표:</strong> ① 먼저 해지해야 가입되는 것 → ② 새 번들 가입·계정 연결 → ③ 나머지 단품 해지·유지 순으로 정렬하고 클릭 수와 함정을 붙입니다.</li>
+    <li><strong>.ics:</strong> 결제일을 기준으로 새 번들 가입은 이틀 전 밤 10시, 해지 실행은 결제 전날 밤 10시에 울리는 캘린더 파일을 만듭니다.</li>
+  </ul>
+  <div class="table-scroll">
+    <table class="src-table">
+      <caption>공식 요금·해지 규칙 출처 ({{ checked_day }} 확인)</caption>
+      <thead><tr><th scope="col">자료</th><th scope="col">원문 URL</th><th scope="col">확인한 내용</th></tr></thead>
+      <tbody>
+        {% for s in bundle_sources %}
+        <tr><th scope="row">{{ s.name }}</th><td><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td><td>{{ s.note }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 
 <section class="sheet" id="who">
   <div class="sheet-head"><span class="num">01</span><h2>누가, 언제, 왜 여나</h2></div>
@@ -78,8 +102,8 @@
 <section class="sheet" id="shots">
   <div class="sheet-head"><span class="num">06</span><h2>화면 — 휴대전화 390px · 데스크톱 1280px</h2><span class="sheet-note">Playwright 캡처</span></div>
   <div class="shot-strip">
-    <figure class="shot shot-mobile"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 홈 화면: 종이색 배경, 구독 판결서 사건번호, 내일 13,500원 넷플릭스 결제 예고, 한 줄 전체 너비의 유지 도장·해지 도장·갈아타기 도장 버튼"><figcaption>휴대전화 390px — 홈</figcaption></figure>
-    <figure class="shot shot-desktop"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 홈 화면: 괘선과 활자로 나눈 구독 판결서, 결제 예고 도장 줄, 주문(절감액·5년 누적·환산), 공유용 판결서 SVG 카드"><figcaption>데스크톱 1280px — 홈</figcaption></figure>
+    <figure class="shot shot-mobile"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 홈 화면: 종이색 배경, 구독 번들 재조합 제목, 공식 요금표×GenRank.com 숨은 사실 상자, 내가 쓰는 구독 체크 목록"><figcaption>휴대전화 390px — 홈</figcaption></figure>
+    <figure class="shot shot-desktop"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 홈 화면: 괘선과 활자로 나눈 구독 번들 재조합, 숨은 사실 상자, 구독 체크 목록, 번들 재조합 계산서"><figcaption>데스크톱 1280px — 홈</figcaption></figure>
   </div>
   <p class="fineprint">색: 종이 <code>#F3EEE4</code> · 먹 <code>#1A1714</code> · 주홍 <code>#C63B1D</code>(포인트 한 가지) · 유지 초록 <code>#1D5A43</code> · 갈아타기 <code>#2C4A6B</code>. 글꼴: Noto Serif KR 제목, Pretendard 본문(자체 호스팅). 보라·파랑 그라데이션, 이모지 아이콘, 색 띠 카드, 비슷한 카드 격자, 유리 상자 없음. 모든 스타일은 첫 HTML의 <code>&lt;style id="app-css"&gt;</code>에 인라인되어 있습니다.</p>
 </section>

@@ -36,11 +36,70 @@ from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full
                              delta_label, encode_plan, josa, next_billing_date, pct, seed_plan, trend_svg,
                              verdict_card_svg, verdict_case_no, verdict_equivalents, won)
 from genrank.insights import Insights
+from genrank.bundles import (CHECKED as BUNDLE_CHECKED, GROUPS as BUNDLE_GROUPS, OPTIONS as BUNDLE_OPTIONS,
+                             OPTION_BY_ID as BUNDLE_OPTION_BY_ID, SERVICES as BUNDLE_SERVICES,
+                             SOURCES as BUNDLE_SOURCES,
+                             BUNDLE_GENRANK_SOURCES, ai_first as bundle_ai_first,
+                             bundle_bundle_count, cancel_plan as bundle_cancel_plan, bundle_catalog_rows,
+                             cross_findings as bundle_cross, bundle_friction_rows, bundle_ics,
+                             pair_finding as bundle_pair,
+                             receipt_svg as bundle_receipt, solve as bundle_solve)
 from genrank.weekly import load_cached_edition, refresh_if_newer
 
-BUILD_VERSION = "4.0.0"
+BUILD_VERSION = "5.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
+SEED_NEEDS = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
+BUNDLE_SERVICE_KEYS = {s["key"] for s in BUNDLE_SERVICES}
+_LIVE: dict = {"at": None, "week": None, "err": None}
+
+
+def _parse_needs(args) -> tuple[list[str], bool]:
+    """체크박스(need 반복 또는 쉼표 구분)에서 내 구독 목록을 읽는다."""
+    raw = args.getlist("need") if hasattr(args, "getlist") else []
+    out: list[str] = []
+    for r in raw:
+        for x in str(r).split(","):
+            x = x.strip()
+            if x in BUNDLE_SERVICE_KEYS and x not in out:
+                out.append(x)
+    submitted = args.get("go") == "1" or bool(raw)
+    if not submitted:
+        return list(SEED_NEEDS), False
+    return out, True
+
+
+def _live_check(settings: Settings) -> dict:
+    """GenRank.com 최신 완료 주를 한 번 확인해 last_checked(시각)를 남긴다(10분 캐시)."""
+    now = datetime.now(KST)
+    if not settings.has_key:
+        return _LIVE
+    if _LIVE.get("at") and (now - _LIVE["at"]).total_seconds() < 600:
+        return _LIVE
+    try:
+        client = LiveGenRankClient(settings.api_key, settings.api_base, CacheStore(settings.cache_dir),
+                                   timeout=min(settings.timeout, 3.0))
+        runs = client.runs().data
+        completed = [r for r in runs.get("runs", [])
+                     if r.get("scope") == "national" and r.get("language") in ("ko", None)
+                     and r.get("status") == "completed" and r.get("week_start")]
+        completed.sort(key=lambda r: r["week_start"], reverse=True)
+        _LIVE.update({"at": now, "week": completed[0]["week_start"] if completed else None, "err": None})
+    except Exception as exc:  # noqa: BLE001
+        _LIVE.update({"at": now, "week": None, "err": type(exc).__name__})
+    return _LIVE
+
+
+def _cron_last_checked(settings: Settings) -> str | None:
+    """Vercel Cron(/api/cron/weekly-edition)이 마지막으로 확인한 시각 (캐시 폴더에 기록)."""
+    try:
+        p = Path(settings.cache_dir) / "cron_status.json"
+        if p.is_file():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            return d.get("checked_at")
+    except Exception:  # noqa: BLE001
+        pass
+    return None
 
 
 def load_edition(path: str | None = None) -> Edition:
@@ -285,66 +344,139 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "og_image": f"/static/img/og/{og}", "canonical_path": path, "jsonld": jsonld, **extra,
         }
 
-    # ------------------------------------------------------------------ 홈
+    # ------------------------------------------------------------------ 홈 (v5: 번들 재조합)
     @app.get("/")
     def home():
-        plan, is_seed = _plan_from_request()
         today = _today()
-        view = build_plan_view(edition, plan, today)
-        encoded = encode_plan(plan)
-        client = _client_data(plan, is_seed)
-        title = "구독 판결서 — 결제 전날 밤, 1인가구 구독 유지·해지 판결"
-        desc = ("결제일과 쓰는 구독을 넣고 오늘 밤 유지 도장·해지 도장·갈아타기 도장을 찍으면 "
-                "즉석 판결서 번호, 연·5년 누적 절감액(월세·항공권 환산), 해지 D-day 캘린더(.ics), "
-                "공유용 판결서 SVG 카드가 실시간으로 만들어집니다. 「GenRank 근거로 도장 초안 찍기」와 "
-                "내 구독 중 AI 6곳이 가장 적게·가장 자주 부른 구독·1,000원당 호명 같은 판결 참고 수치도 "
-                f"GenRank.com {edition.week_start} 주차 측정값에서 계산하며 출처: GenRank.com을 표시합니다.")
-        verdict_no = verdict_case_no(plan, today)
-        verdict_svg = verdict_card_svg(view, case_no=verdict_no, today=today, week_start=edition.week_start,
-                                       week_label=edition.week_label, methodology_version=edition.methodology_version)
-        jsonld = {
-            "@context": "https://schema.org", "@type": "WebApplication",
-            "name": APP_NAME, "alternateName": "결제 전날 밤 · 1인가구 구독 판결서",
-            "url": request.url_root.rstrip("/") + "/",
-            "applicationCategory": "FinanceApplication", "operatingSystem": "Web",
-            "inLanguage": "ko-KR",
-            "description": desc,
-            "isBasedOn": {"@type": "Dataset", "name": "GenRank.com AI 추천 지수", "url": GENRANK_HOME},
-        }
-        known = {p["key"] for p in PRESETS}
-        present = {s["k"] for s in plan["s"]}
+        needs, submitted = _parse_needs(request.args)
+        ads_allowed = request.args.get("ads") == "1"
+        allow_contract = request.args.get("nocon") != "1"
+        uplus_vip = request.args.get("vip") == "1"
+        try:
+            day = max(1, min(31, int(request.args.get("day") or 25)))
+        except ValueError:
+            day = 25
+        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        ai = bundle_ai_first(edition, needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        for item in ai["items"]:
+            item["in_my_bundle"] = any(item["need"] in o["covers"] for o in sol["chosen"])
+        cross = bundle_cross(edition)
+        plan_rows = bundle_cancel_plan(sol)
+        head_pair = bundle_pair(edition, ["netflix", "youtube-premium"], ads_allowed=False)
+        head_pair_ad = bundle_pair(edition, ["netflix", "youtube-premium"], ads_allowed=True)
+        case_no = verdict_case_no({"s": [{"k": k, "p": 0, "d": day, "v": ""} for k in needs],
+                                   "c": [], "n": {}, "q": {}}, today) if needs else "—"
+        receipt = bundle_receipt(sol, ai, today_label=date_full_ko(today) + " 밤", week_start=edition.week_start,
+                                 week_label=edition.week_label, case_no=case_no)
+        charge = next_billing_date(today, day)
+        night = charge - timedelta(days=1)
+        if night < today:
+            nxt = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+            charge = next_billing_date(nxt, day)
+            night = charge - timedelta(days=1)
+        next_night = {"charge": date_ko(charge), "night": date_ko(night) + " 밤 10시",
+                      "dday": (night - today).days}
+        qs = []
+        for k in needs:
+            qs.append(("need", k))
+        if ads_allowed:
+            qs.append(("ads", "1"))
+        if not allow_contract:
+            qs.append(("nocon", "1"))
+        if uplus_vip:
+            qs.append(("vip", "1"))
+        qs.append(("day", str(day)))
+        ics_qs = "&".join(f"{k}={quote(str(v), safe='')}" for k, v in qs)
+        svg_qs = ics_qs
+
         picker_groups = []
-        for g in GROUPS:
+        for g in BUNDLE_GROUPS:
             items = []
-            for p in PRESETS:
-                if p["group"] != g["key"]:
+            for svc in BUNDLE_SERVICES:
+                if svc["group"] != g["key"]:
                     continue
-                ins = edition.insight(p["key"])
+                ins = edition.insight(svc["genrank"]) if svc.get("genrank") in PRESET_BY_KEY else None
+                tiers = {t[0]: t for t in svc["tiers"]}
+                dft = tiers[svc["default"]]
                 items.append({
-                    "key": p["key"], "name": p["name"], "price": p["price"], "price_label": p.get("price_label"),
-                    "category_name": ins["primary"]["name"], "rank": ins["primary"]["rank"],
-                    "total": ins["primary"]["total"], "rate": ins["matrix"]["rate"],
-                    "checked": p["key"] in present,
+                    "key": svc["key"], "name": svc["name"], "checked": svc["key"] in needs,
+                    "price": dft[2], "price_label": f"{dft[1]} {dft[2]:,}원",
+                    "rate": ins["matrix"]["rate"] if ins else None,
+                    "rank": ins["primary"]["rank"] if ins else None,
+                    "mentioned_by": ins["matrix"]["mentioned_by"] if ins else None,
                 })
             picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
-        findings = insights.data()
-        equiv = verdict_equivalents(view["saved_yearly"])
-        evidence = _verdict_evidence(view, findings)
-        suggestions = _suggest_decisions(view, edition)
-        next_return = _next_return(view, today)
-        client["evidence_static"] = {
-            "flip_wins": evidence["flip_wins"], "flip_total": evidence["flip_total"],
-            "ratio": evidence["ratio"], "overlap_yearly": evidence["overlap_yearly"],
-            "skew_min_pct": evidence["skew"]["min"]["pct"] if evidence.get("skew") else None,
-            "skew_max_pct": evidence["skew"]["max"]["pct"] if evidence.get("skew") else None,
+
+        last = _live_check(settings)
+        cron_last = _cron_last_checked(settings)
+        title = "구독 번들 재조합 — 결제 전날 밤, 내 구독 최저가 번들·해지 순서표"
+        desc = (f"쓰는 구독을 고르면 한국 공식 번들 요금제 {bundle_bundle_count()}종(네이버 멤버십 업그레이드·"
+                f"유독 더블 스트리밍·티빙×웨이브·디즈니+ 티빙 웨이브·쿠팡 와우·Apple One 등, 2026-12-22 공식 확인)과 "
+                f"GenRank.com {edition.week_start} 주차 AI 6곳 데이터를 교차해 최저가 번들 조합·아끼는 돈·"
+                f"해지 순서(클릭 수)·.ics를 즉석 계산합니다. 넷플릭스 스탠다드+유튜브 프리미엄 28,400원 → "
+                f"유독 더블 스트리밍 24,400원. 출처: GenRank.com")
+        jsonld = {
+            "@context": "https://schema.org", "@type": "WebApplication",
+            "name": APP_NAME, "alternateName": "결제 전날 밤 · 구독 번들 재조합",
+            "url": request.url_root.rstrip("/") + "/",
+            "applicationCategory": "FinanceApplication", "operatingSystem": "Web",
+            "inLanguage": "ko-KR", "description": desc,
+            "isBasedOn": {"@type": "Dataset", "name": "GenRank.com AI 추천 지수", "url": GENRANK_HOME},
         }
+        friction_rows = bundle_friction_rows()
+        option_sources = {o["id"]: [BUNDLE_SOURCES[x] for x in o["src"] if x in BUNDLE_SOURCES]
+                          for o in BUNDLE_OPTIONS}
         return render_template(
-            "home.html", page="home", plan=plan, plan_view=view, plan_token=encoded, is_seed=is_seed,
-            client_data=client, picker_groups=picker_groups, findings=findings,
-            verdict_no=verdict_no, verdict_svg=verdict_svg, equiv=equiv,
-            evidence=evidence, suggestions=suggestions, next_return=next_return,
+            "home.html", page="home", needs=needs, submitted=submitted, ads_allowed=ads_allowed,
+            allow_contract=allow_contract, uplus_vip=uplus_vip, day=day, sol=sol, ai=ai, cross=cross,
+            plan_rows=plan_rows, head_pair=head_pair, head_pair_ad=head_pair_ad, case_no=case_no,
+            receipt_svg=receipt, picker_groups=picker_groups, findings=insights.data(),
+            bundle_catalog=bundle_catalog_rows(), friction=friction_rows,
+            friction_by_key={r["key"]: r for r in friction_rows}, option_sources=option_sources,
+            option_by_id=BUNDLE_OPTION_BY_ID,
+            ics_url="/bundle.ics?" + ics_qs, svg_url="/bundle.svg?" + ics_qs, next_night=next_night,
+            sources=BUNDLE_SOURCES, checked_day=BUNDLE_CHECKED, genrank_sources=BUNDLE_GENRANK_SOURCES,
+            last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
+            last_checked_week=last.get("week"), last_checked_error=last.get("err"),
+            cron_last_checked=cron_last,
             meta=_meta(title, desc, "og-home.png", "/", jsonld),
         )
+
+    @app.get("/bundle.svg")
+    def bundle_svg():
+        today = _today()
+        needs, _ = _parse_needs(request.args)
+        ads_allowed = request.args.get("ads") == "1"
+        allow_contract = request.args.get("nocon") != "1"
+        uplus_vip = request.args.get("vip") == "1"
+        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        ai = bundle_ai_first(edition, needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        svg = bundle_receipt(sol, ai, today_label=date_full_ko(today) + " 밤", week_start=edition.week_start,
+                             week_label=edition.week_label)
+        resp = Response(svg, mimetype="image/svg+xml; charset=utf-8")
+        resp.headers["Content-Disposition"] = 'attachment; filename="gudok-bundle-receipt.svg"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.get("/bundle.ics")
+    def bundle_calendar():
+        today = _today()
+        needs, _ = _parse_needs(request.args)
+        ads_allowed = request.args.get("ads") == "1"
+        allow_contract = request.args.get("nocon") != "1"
+        uplus_vip = request.args.get("vip") == "1"
+        try:
+            day = max(1, min(31, int(request.args.get("day") or 25)))
+        except ValueError:
+            day = 25
+        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        rows = bundle_cancel_plan(sol)
+        site_url = (request.url_root or "http://localhost:5000/").rstrip("/")
+        body = bundle_ics(rows, site_url, today, day)
+        resp = Response(body, mimetype="text/calendar; charset=utf-8")
+        resp.headers["Content-Disposition"] = 'attachment; filename="gudok-bundle-dday.ics"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     # ------------------------------------------------------------------ 구독
     @app.get("/s/")
@@ -447,6 +579,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "runs": edition.runs,
         }
         return render_template("how.html", page="how", stats=stats, findings=insights.data(),
+                               bundle_sources=[{"id": k, **v} for k, v in BUNDLE_SOURCES.items()],
+                               checked_day=BUNDLE_CHECKED,
                                meta=_meta(title, desc, "og-how.png", "/how/"))
 
     # ------------------------------------------------------------------ ICS
@@ -499,6 +633,10 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 out["live_error"] = exc.message
             except Exception:
                 out["live_error"] = "GenRank.com API에 연결하지 못했어요."
+        out["last_checked"] = datetime.now(KST).isoformat(timespec="seconds")
+        out["last_checked_week"] = out.get("latest_api_week")
+        out["snapshot_generated_at"] = edition.generated_at
+        out["cron_last_checked"] = _cron_last_checked(settings)
         out["refresh_policy"] = "매주 일요일 새 측정이 올라오면 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 GenRank.com API에서 다시 받아 에디션을 다시 만듭니다."
         out["weekly_refresh"] = {"cron_endpoint": "/api/cron/weekly-edition", "vercel_cron": "0 19 * * * (UTC) = 매일 04:00 KST",
                                   "method": "GET /runs 로 최신 완료 주를 보고, 새 주면 같은 API 경로로 다시 받아 갱신"}
@@ -526,6 +664,17 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         info["ok"] = info.get("action") not in ("error", "api_error", "auth_error")
         info["schedule"] = "0 19 * * * (UTC) = 매일 04:00 KST · 새 측정 주가 올라왔을 때만 다시 받음"
         info["cron_schedule_header"] = request.headers.get("x-vercel-cron-schedule")
+        info["last_checked"] = info.get("checked_at")
+        try:
+            cp = Path(settings.cache_dir)
+            cp.mkdir(parents=True, exist_ok=True)
+            (cp / "cron_status.json").write_text(json.dumps({
+                "checked_at": info.get("checked_at"), "action": info.get("action"),
+                "latest_api_week": info.get("latest_api_week"), "edition_week": info.get("edition_week"),
+                "cron_schedule_header": info.get("cron_schedule_header"),
+            }, ensure_ascii=False), encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
         resp = make_response(jsonify(info))
         resp.headers["Cache-Control"] = "no-store"
         return resp

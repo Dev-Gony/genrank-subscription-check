@@ -32,3 +32,18 @@ Base: `https://www.genrank.com/api/v2` · 모두 `GET` · 헤더 `Authorization:
 - 먼저 `GET /runs`로 최신 완료 주를 보고, 저장 스냅샷보다 새 주면 위 8경로를 다시 받아
   캐시 폴더의 `edition.json`에 저장하고 그 요청부터 새 주로 서빙한다(`genrank/weekly.py`).
 - `CRON_SECRET`이 있으면 `Authorization: Bearer <CRON_SECRET>` 필수.
+
+## v5 앱 라우트 (추가)
+| 경로 | 설명 |
+|---|---|
+| `GET /` (`?go=1&need=…&ads=1&nocon=1&vip=1&day=25`) | 번들 재조합 홈. need 반복(또는 쉼표), `ads`=광고형 허용, `nocon`=12개월 약정 제외, `vip`=LG U+ VIP, `day`=결제일 |
+| `GET /bundle.svg` (같은 쿼리) | 번들 영수증 SVG(600×860) 내려받기 |
+| `GET /bundle.ics` (같은 쿼리) | 해지 D-day 캘린더(.ics): 번들 가입 2일 전 밤 10시 · 해지 실행 결제 전날 밤 10시 |
+| `GET /api/edition-status` | `last_checked`(실시간 확인 시각) · `cron_last_checked` · `latest_api_week` · `stale` |
+| `GET /api/cron/weekly-edition` | Vercel Cron 주간 확인 · 캐시 폴더 `cron_status.json`에 마지막 확인 기록 |
+
+## v5 외부 요금 데이터 (`genrank/bundles.py`)
+- `SERVICES` 20종 · `OPTIONS` 47개(단품 26 + 공식 번들 21) · `FRICTION` 26종 · `SOURCES` 15곳(2026-12-22 확인).
+- `solve(needs, ads_allowed, allow_contract, uplus_vip)` — 정확 set-cover(메모이제이션 DP · 배타 그룹 `naver-digital`).
+- `ai_first(edition, needs)` — GenRank 카테고리 1위 브랜드 매핑 + API 스냅샷 순위·언급률.
+- `cross_findings(edition)` — `questions.responses[].entities`에서 번들·통신사 엔티티를 세어 공식 요금표와 대조.

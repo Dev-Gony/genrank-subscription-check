@@ -1,19 +1,17 @@
 {% extends "base.html" %}
-{% set qf = findings.question_flip %}
-{% set pm = findings.price_map %}
 {% block content %}
 
 {% if demo == 'error' %}
 <div class="state-banner state-error" role="alert" id="demo-banner">
   <p class="state-kicker">상태 안내 · 오류 화면 (데모 <code>?demo=error</code>)</p>
   <p class="state-title">GenRank.com API 응답이 오지 않고 있습니다</p>
-  <p class="state-body">지금은 <strong>저장된 {{ week_start }} 측정 스냅샷</strong>으로 판결서를 보여 드리고 있어요. 도장·절감 계산·.ics는 그대로 동작합니다. 잠시 뒤 <a href="/">다시 시도</a>해 주세요. (실제 화면에서도 <code>/api/edition-status</code>가 실패하면 바닥말 상태 줄에 이유를 표시합니다.)</p>
+  <p class="state-body">지금은 <strong>저장된 {{ week_start }} 측정 스냅샷</strong>과 <strong>{{ checked_day }} 공식 요금표</strong>로 번들 재조합을 계산하고 있어요. 번들 조합·해지 순서·.ics는 그대로 동작합니다. 잠시 뒤 <a href="/">다시 시도</a>해 주세요. (실제 화면에서도 <code>/api/edition-status</code>가 실패하면 아래 GenRank 연결 줄에 이유를 표시합니다.)</p>
 </div>
 {% elif demo == 'empty' %}
 <div class="state-banner state-empty" role="status" id="demo-banner">
   <p class="state-kicker">상태 안내 · 빈 결과 화면 (데모 <code>?demo=empty</code>)</p>
   <p class="state-title">아직 이번 주 측정이 올라오지 않았습니다</p>
-  <p class="state-body">GenRank.com이 새 측정 주를 발표하면 부속서 A·B·C·D와 호명 기록이 이 자리에 채워집니다. 그동안에도 판결서 도장·구독표·절감 계산은 그대로 쓸 수 있어요.</p>
+  <p class="state-body">GenRank.com이 새 측정 주를 발표하면 「AI 1위 브랜드 비교」와 교차표가 이 자리에 채워집니다. 그동안에도 공식 요금표로 번들 조합·해지 순서 계산은 그대로 쓸 수 있어요.</p>
 </div>
 {% elif demo == 'loading' %}
 <div class="state-banner state-loading" role="status" aria-live="polite" id="demo-banner">
@@ -23,289 +21,300 @@
 </div>
 {% endif %}
 
-{# ====================================================================== 01 판결서 #}
-<section class="verdict-sheet" id="verdict" aria-labelledby="verdict-title">
+{# ====================================================================== 히어로: 숨은 사실 + 구독 고르기 #}
+<section class="hero v5-hero" id="top" aria-labelledby="verdict-title">
+  <p class="kicker">결제 전날 밤 · 1인가구 구독 번들 재조합</p>
+  <h1 id="verdict-title">내일 빠져나갈 구독료,<br>공식 번들로 다시 짜면 <span class="hl">월 {{ sol.monthly_saving|won }}</span>이 남습니다.</h1>
+  <p class="lede">쓰는 구독을 고르면 한국 <strong>공식 번들 요금제 {{ bundle_catalog|length }}종</strong>과 <strong>GenRank.com {{ week_start }} 주차 AI 6곳 데이터</strong>를 교차해 <strong>최저가 조합 · AI 1위와의 차이 · 오늘 밤 해지 순서(클릭 수)</strong>를 즉석에서 계산합니다. 요금은 <strong>{{ checked_day }} 공식 페이지 확인값</strong>이고 모든 값에 출처 링크를 붙였습니다.</p>
+
+  <div class="big-fact" id="hidden-fact" aria-labelledby="bf-title">
+    <p class="bf-kicker" id="bf-title">이 서비스가 아니면 알 수 없던 사실 — 공식 요금표 × GenRank.com {{ week_start }}</p>
+    <p class="bf-main">넷플릭스 스탠다드 <strong>13,500원</strong> + 유튜브 프리미엄 <strong>14,900원</strong> = <strong>28,400원</strong>.
+      <a href="{{ sources['lguplus_double'].url }}" target="_blank" rel="noopener">LG U+ 유독 더블 스트리밍 연간권(넷플릭스 스탠다드)</a>은 <strong>24,400원</strong>
+      — <span class="bf-num">월 {{ head_pair.saving|won }} · 연 {{ head_pair.yearly|won }}</span>.
+      광고형을 허용하면 21,900원 → 18,900원(월 {{ head_pair_ad.saving|won }}).</p>
+    <p class="bf-sub">그런데 GenRank.com 이번 주 응답 <strong>{{ cross.total_questions }}개 질문 × AI 6곳 = {{ cross.total_answers }}답변</strong>에서 응답이 뽑은 엔티티 <strong>{{ cross.unique_entities }}종</strong>에
+      <strong>'유독' {{ cross.uplus_mentions }}회 · '우주패스' {{ cross.tuniverse_mentions }}회</strong>.
+      같은 주 가성비 질문 {{ cross.value_answers }}답변 중 <strong>{{ cross.value_bundle_answers }}답변({{ cross.value_bundle_share }}%)</strong>이 번들·통신사 상품을 불렀지만,
+      이 최저가 경로를 부른 AI는 없었습니다. GenRank.com 영상 1위 <a href="{{ edition.insight('netflix').genrank_url }}" target="_blank" rel="noopener">넷플릭스 {{ edition.insight('netflix').matrix.rate|pct(1) }}</a> ·
+      음악 1위 <a href="{{ edition.insight('youtube-music').genrank_url }}" target="_blank" rel="noopener">YouTube Music {{ edition.insight('youtube-music').matrix.rate|pct(1) }}</a>
+      — AI 추천에는 브랜드만 있고 결제 경로가 없습니다.</p>
+    <p class="bf-links">근거: <a href="{{ sources['lguplus_double'].url }}" target="_blank" rel="noopener">LG U+ 유독 공식</a> ·
+      <a href="{{ sources['naver_mkt'].url }}" target="_blank" rel="noopener">네이버 멤버십×넷플릭스 공식</a> ·
+      <a href="{{ genrank_sources['api'] }}" target="_blank" rel="noopener">GenRank.com API v2</a> ·
+      <a href="#finding-cross">교차표 04</a></p>
+  </div>
+
+  <p class="hero-result" id="hero-result" aria-live="polite">
+    {% if sol.needs %}
+      지금 고른 <strong>{{ sol.needs|length }}개 구독</strong>: 단품 {{ sol.standalone_total|won }} → 번들 재조합 <strong>{{ sol.monthly_total|won }}</strong>
+      (월 {{ sol.monthly_saving|won }} · 연 {{ sol.yearly_saving|won }} 절약) · {{ next_night.night }}까지 해지하면 다음 결제를 막습니다.
+    {% else %}
+      고른 구독이 없습니다 — 아래에서 쓰는 구독을 체크해 주세요.
+    {% endif %}
+  </p>
+
+  <form method="get" action="/#result" id="bundle-form" class="bundle-form" autocomplete="off">
+    <input type="hidden" name="go" value="1">
+    <fieldset class="need-picker">
+      <legend><span class="num-inline">01</span> 내가 쓰는 구독 — 체크하고 [번들 재조합 계산]</legend>
+      <div class="need-groups">
+        {% for g in picker_groups %}
+        <div class="need-group">
+          <h3>{{ g.name }}</h3>
+          <div class="need-chips">
+            {% for it in g['items'] %}
+            <label class="chip{% if it.checked %} is-on{% endif %}">
+              <input type="checkbox" name="need" value="{{ it.key }}" data-need {% if it.checked %}checked{% endif %}>
+              <span class="chip-body"><span class="chip-name">{{ it.name }}</span><span class="chip-meta">{{ it.price_label }}{% if it.rate is not none %} · 언급률 {{ it.rate|pct(0) }}{% endif %}</span></span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="opt-row">
+      <label class="opt"><input type="checkbox" name="ads" value="1" {% if ads_allowed %}checked{% endif %}> 광고형 요금제도 괜찮다</label>
+      <label class="opt"><input type="checkbox" name="nocon" value="1" {% if not allow_contract %}checked{% endif %}> 12개월 약정 상품은 뺀다</label>
+      <label class="opt"><input type="checkbox" name="vip" value="1" {% if uplus_vip %}checked{% endif %}> LG U+ VIP/VVIP (VIP콕)</label>
+      <label class="opt opt-day">결제일
+        <select name="day" aria-label="결제일">{% for d in range(1, 32) %}<option value="{{ d }}" {% if d == day %}selected{% endif %}>{{ d }}일</option>{% endfor %}</select>
+      </label>
+      <button type="submit" class="btn btn-primary" id="solve-btn">번들 재조합 계산</button>
+    </div>
+    <p class="hint">주소만 복사해도 같은 선택·같은 결과가 열립니다(로그인 없음 · 선택은 서버에 저장하지 않음). 체크를 바꾸면 계산이 바로 다시 그려집니다.</p>
+  </form>
+
+  <p class="demo-links" id="demo-links">화면 상태 미리보기: <a href="/?demo=error">오류(?demo=error)</a> · <a href="/?demo=empty">빈 결과(?demo=empty)</a> · <a href="/?demo=loading">불러오는 중(?demo=loading)</a>
+    <span class="sep">·</span> <span class="status-inline" id="genrank-status">GenRank.com 최신 확인(last_checked): <strong>{{ last_checked or edition.generated_at }}</strong>{% if last_checked_week %} · 최신 완료 주 {{ last_checked_week }}{% endif %} · 저장 스냅샷 {{ week_start }} ({{ week_label }}){% if cron_last_checked %} · Cron 마지막 확인 {{ cron_last_checked }}{% endif %}</span></p>
+</section>
+
+{# ====================================================================== 02 번들 재조합 결과 #}
+<section class="verdict-sheet v5-result" id="result" aria-labelledby="result-title">
   <div class="verdict-paper">
     <div class="verdict-head">
-      <p class="verdict-kicker">결제 전날 밤 · 1인가구 구독 판결서</p>
-      <p class="verdict-case">제 <strong id="verdict-no">{{ verdict_no }}</strong> 호</p>
-      <p class="verdict-date">{{ today_ko }} 밤 · 서울, 1인가구</p>
-      <p class="seal" aria-hidden="true">구독<br>판결</p>
+      <p class="verdict-kicker">결제 전날 밤 · 구독 번들 재조합 계산서</p>
+      <p class="verdict-case">제 <strong id="verdict-no">{{ case_no }}</strong> 호</p>
+      <p class="verdict-date">{{ today_ko }} 밤 · 서울, 1인가구 · 공식 요금 {{ checked_day }} 확인 · GenRank.com {{ week_start }} ({{ week_label }})</p>
+      <p class="seal" aria-hidden="true">번들<br>재조합</p>
     </div>
 
-    <h1 id="verdict-title">내일 빠져나갈 구독료,<br>오늘 밤 판결문으로 끝냅니다.</h1>
-    <p class="lede">매달 카드값이 빠져나가기 전날 밤, 쓰는 구독과 결제일·요금을 넣고 <strong>유지 도장 · 해지 도장 · 갈아타기 도장</strong>을 찍으세요. 그 자리에서 <strong>즉석 판결서 번호</strong>, 이번 달·1년·5년 누적 절감액(월세·항공권 환산), 해지 D-day 캘린더(<code>.ics</code>), 공유용 판결서 SVG 카드가 만들어집니다. 판결 근거는 GenRank.com의 이번 주 측정값이며 <a href="#findings">부속서 A·B·C·D</a>에 원문 링크와 함께 붙였습니다.</p>
+    <h2 id="result-title" class="verdict-h2">번들 재조합 결과 — 고른 {{ sol.needs|length }}개 구독을 가장 싸게 덮는 조합</h2>
 
-    <div class="verdict-meta">
-      <p><span>신청인</span> 월급 200만 원대 · 1인가구 30대 직장인 (나)</p>
-      <p><span>상대방</span> 내일 아침 카드에서 빠져나갈 구독 {{ plan_view.count }}건 · 이번 달 {{ plan_view.monthly_total|won }}</p>
-      <p><span>판결 근거</span> GenRank.com 측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 출처: GenRank.com</p>
-    </div>
+    <dl id="ledger" class="ledger verdict-ledger" aria-live="polite">
+      <div><dt>단품으로 그냥 낼 때 (월)</dt><dd id="ledger-standalone">{{ sol.standalone_total|won }}</dd></div>
+      <div><dt>번들 재조합 최저가 (월)</dt><dd id="ledger-total">{{ sol.monthly_total|won }}</dd></div>
+      <div><dt>아끼는 돈</dt><dd id="ledger-saved">월 {{ sol.monthly_saving|won }} <span class="ledger-sub">· 연 {{ sol.yearly_saving|won }}</span></dd></div>
+    </dl>
 
-    <div id="tonight-callout" class="callout" aria-live="polite">
-      {% if plan_view.tomorrow %}
-        {% set t = plan_view.tomorrow[0] %}
-        <p class="callout-big"><span class="stamp stamp-urgent">{{ t.dday_label }}</span> {{ t.charge_label }} 아침 <strong>{{ t.price|won }}</strong>이 빠져나갑니다 — {{ t.name }}</p>
-        <p class="callout-sub">오늘 밤 10시가 해지·유지의 마지막 결정 시간입니다. 아래 도장을 누르면 판결서 번호·절감액·SVG 카드가 바로 다시 찍힙니다.</p>
-      {% elif plan_view.today_items %}
-        {% set t = plan_view.today_items[0] %}
-        <p class="callout-big"><span class="stamp stamp-urgent">오늘</span> {{ t.name }} <strong>{{ t.price|won }}</strong>이 오늘 결제일입니다.</p>
-        <p class="callout-sub">이미 빠져나갔다면 다음 달 결제일({{ t.charge_label }}) 밤을 미리 잡아 두세요. 아직이라면 지금이 마지막입니다.</p>
-      {% elif plan_view.next_item %}
-        {% set t = plan_view.next_item %}
-        <p class="callout-big"><span class="stamp">{{ t.dday_label }}</span> 다음 결제는 {{ t.charge_label }} {{ t.name }} <strong>{{ t.price|won }}</strong>입니다.</p>
-        <p class="callout-sub">결제 전날 밤은 {{ t.night_label }}입니다. 그 밤에 다시 열어 도장을 찍으면 됩니다.</p>
-      {% else %}
-        <p class="callout-big">구독표가 비어 있습니다. 아래 <a href="#plan">02 내 구독표</a>에서 쓰는 구독을 골라 주세요.</p>
-      {% endif %}
-    </div>
-    {% if next_return %}
-    <p class="verdict-return" id="verdict-return"><strong>다음에 다시 열 날:</strong> {{ next_return.night_label }} ({{ next_return.name }} 결제 전날) · 내 구독표는 이 브라우저에 저장되어 다음에 열면 그대로 이어집니다 · <a href="/calendar.ics?p={{ plan_token }}" download>전날 밤 10시 .ics 알림 받기</a></p>
+    {% if not sol.needs %}
+    <p class="empty-inline">고른 구독이 없습니다. 위 <strong>01 내가 쓰는 구독</strong>에서 하나 이상 체크한 뒤 [번들 재조합 계산]을 눌러 주세요.</p>
     {% endif %}
 
-    <h2 class="verdict-subhead" id="verdict-due-title"><span>01-A</span> 오늘 밤 도장 찍을 결제 예고</h2>
-    <ol id="due-list" class="due-list verdict-due" aria-labelledby="verdict-due-title">
-      {% for it in plan_view.rows %}
-      <li class="due-row urgency-{{ it.urgency }}" data-id="{{ it.id }}">
-        <div class="due-when">
-          <span class="dday">{{ it.dday_label }}</span>
-          <span class="due-date">{{ it.charge_label }}</span>
-          <span class="due-night">{{ it.night_label }}</span>
+    <h3 class="verdict-subhead" id="chosen-title"><span>02-A</span> 내 조합 — 이 상품들로 덮습니다</h3>
+    <ol id="chosen-list" class="chosen-list">
+      {% for o in sol.chosen %}
+      <li class="chosen-row" data-option="{{ o.id }}">
+        <div class="chosen-main">
+          <p class="chosen-name">{{ o.name }}{% if o.kind == 'bundle' %} <span class="badge badge-bundle">번들</span>{% else %}<span class="badge">단품</span>{% endif %}{% if o.contract %} <span class="badge badge-contract">12개월 약정</span>{% endif %}{% if o.requires_vip %} <span class="badge badge-vip">VIP</span>{% endif %}</p>
+          {% set ns = namespace(names=[]) %}
+          {% for k in sol.needs %}{% if sol.by_need[k].option_id == o.id %}{% set ns.names = ns.names + [sol.by_need[k].name] %}{% endif %}{% endfor %}
+          <p class="chosen-covers">덮는 구독: <strong>{{ ns.names|join(' · ') }}</strong>{% if o.provider %} · {{ o.provider }}{% endif %}</p>
+          {% if o.note %}<p class="chosen-note">{{ o.note }}</p>{% endif %}
+          {% set srcs = option_sources.get(o.id) or [] %}
+          {% if srcs %}<p class="chosen-src">공식 출처: {% for s in srcs %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.name }} ↗</a>{{ ' · ' if not loop.last else '' }}{% endfor %} <span class="src-date">({{ checked_day }} 확인)</span></p>{% endif %}
         </div>
-        <div class="due-main">
-          {% if it.url %}<a class="due-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>{% else %}<span class="due-name">{{ it.name }}</span>{% endif %}
-          {% if it.has_insight %}
-          <span class="due-meta">{{ it.category_name }} {{ it.rank }}위{% if it.rank_delta is not none %} · {% if it.rank_delta > 0 %}▲{{ it.rank_delta }}{% elif it.rank_delta < 0 %}▼{{ it.rank_delta|abs }}{% else %}순위 그대로{% endif %}{% endif %} · AI 6곳 중 {{ it.mentioned_by }}곳 언급 ({{ it.rate|pct }}) · <a href="#appendix-e">부속서 E</a> · <a class="ext-link" href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank.com {{ it.name }} 페이지 ↗</a></span>
-          {% set sug = suggestions.get(it.id) %}{% if sug %}<span class="due-suggest">GenRank 제안: <strong>{{ sug.label }}</strong> — {{ sug.why }}</span>{% endif %}
-          {% else %}
-          <span class="due-meta">직접 추가한 구독 · GenRank.com 색인 밖</span>
-          {% endif %}
-        </div>
-        <div class="due-amount">{{ it.price|won }}</div>
-        <div class="seg seg-stamp" role="group" aria-label="{{ it.name }} 이번 달 도장">
-          <button type="button" data-act="decide" data-id="{{ it.id }}" data-v="keep" aria-pressed="{{ 'true' if it.decision == 'keep' else 'false' }}">유지 도장</button>
-          <button type="button" data-act="decide" data-id="{{ it.id }}" data-v="cancel" aria-pressed="{{ 'true' if it.decision == 'cancel' else 'false' }}">해지 도장</button>
-          <button type="button" data-act="decide" data-id="{{ it.id }}" data-v="swap" aria-pressed="{{ 'true' if it.decision == 'swap' else 'false' }}">갈아타기 도장</button>
-        </div>
-        {% if it.decision == 'swap' and it.alt_presets %}
-        <div class="swap-row">
-          <label>갈아탈 서비스
-            <select data-act="target" data-id="{{ it.id }}">
-              {% for a in it.alt_presets %}
-              <option value="{{ a.key }}" {% if it.target and it.target.key == a.key %}selected{% endif %}>{{ a.name }} ({{ a.price|won }})</option>
-              {% endfor %}
-            </select>
-          </label>
-        </div>
-        {% endif %}
+        <div class="chosen-price">{{ o.price|won }}<span class="per">/월</span></div>
       </li>
       {% endfor %}
     </ol>
 
-    <h2 class="verdict-subhead" id="verdict-order-title"><span>01-B</span> 주문 (主文) — 이번 달 판결 결과</h2>
-    <dl id="ledger" class="ledger verdict-ledger" aria-live="polite">
-      <div><dt>이번 달 총 결제 예정</dt><dd id="ledger-total">{{ plan_view.monthly_total|won }}</dd></div>
-      <div><dt>해지·갈아타기로 아끼는 돈</dt><dd id="ledger-saved">월 {{ plan_view.saved_total|won }} <span class="ledger-sub">· 연 {{ plan_view.saved_yearly|won }}</span></dd></div>
-      <div><dt>5년 누적 절감액</dt><dd id="verdict-5y">{{ plan_view.saved_5y|won }}</dd></div>
-      <div><dt>확정 유지 / 아직 미정</dt><dd id="ledger-kept">{{ plan_view.kept|won }} <span class="ledger-sub">/ {{ plan_view.pending|won }} ({{ plan_view.counts[''] }}건 미정)</span></dd></div>
-    </dl>
-    <p class="verdict-equiv" id="verdict-equiv">{% if plan_view.saved_total %}{{ equiv.text }}{% else %}도장을 찍으면 이 돈이면 되는 것 — {{ equiv.text }}{% endif %}</p>
-    <p class="fineprint">환산은 예시 기준입니다(월세 {{ equiv.rent_monthly|won }}/월, 제주 왕복 항공권 {{ equiv.flight_fare|won }}). 결제일·요금은 예시값이므로 <a href="#plan">02 내 구독표</a>에서 실제 카드 명세서 값으로 고치면 D-day와 판결이 바로 바뀝니다.</p>
+    <h3 class="verdict-subhead" id="byneed-title"><span>02-B</span> 고른 구독 → 덮는 상품 (단품가와 비교)</h3>
+    <div class="table-scroll">
+      <table class="byneed-table" id="byneed-table">
+        <thead><tr><th scope="col">고른 구독</th><th scope="col">요구 등급</th><th scope="col">단품가</th><th scope="col">덮는 상품</th><th scope="col">결과</th></tr></thead>
+        <tbody>
+          {% for k in sol.needs %}
+          {% set b = sol.by_need[k] %}
+          <tr data-need-row="{{ k }}">
+            <th scope="row"><a href="/s/{{ {'netflix':'netflix','youtube-premium':'youtube-premium','tving':'tving','coupang-play':'coupang-play','disney-plus':'disney-plus','wavve':'wavve','watcha':'watcha','melon':'melon','genie':'genie','spotify':'spotify','youtube-music':'youtube-music','coupang-wow':'coupang-wow','naver-membership':'naver-plus','milly':'milly','chatgpt-plus':'chatgpt-plus','claude-pro':'claude-pro'}.get(k, k) }}/">{{ b.name }}</a></th>
+            <td>{{ b.tier }}</td>
+            <td>{{ b.single_price|won }}</td>
+            <td>{{ b.option_name }}</td>
+            <td>{% if b.single_id == b.option_id and not b.included %}유지{% elif b.single_id == b.option_id and b.included %}포함{% else %}<strong class="save">번들 전환</strong>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
-    <div class="verdict-evidence" id="verdict-evidence" aria-live="polite">
-      <p class="ve-kicker">판결 참고 수치 — 내 구독표 × GenRank.com {{ week_start }} ({{ week_label }}) · 출처: GenRank.com</p>
-      <ul class="ve-list">
-        <li id="ve-quiet">{% if evidence.quiet %}<span>AI 6곳이 가장 적게 부른 내 구독</span> <a href="/s/{{ evidence.quiet.key }}/"><strong>{{ evidence.quiet.name }}</strong></a> — 언급률 {{ evidence.quiet.rate|pct(1) }}({{ evidence.quiet.mentions }}/{{ evidence.quiet.trials }}) · 1,000원당 {{ '%.2f'|format(evidence.quiet.per) }}%p · <a class="ext-link" href="{{ evidence.quiet.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>{% else %}구독표에 GenRank.com 색인 구독이 없습니다 — 아래에서 구독을 골라 주세요.{% endif %}</li>
-        <li id="ve-loud">{% if evidence.loud %}<span>AI 6곳이 가장 자주 부른 내 구독</span> <a href="/s/{{ evidence.loud.key }}/"><strong>{{ evidence.loud.name }}</strong></a> — 언급률 {{ evidence.loud.rate|pct(1) }}({{ evidence.loud.mentions }}/{{ evidence.loud.trials }}) · 1,000원당 {{ '%.2f'|format(evidence.loud.per) }}%p · <a class="ext-link" href="{{ evidence.loud.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>{% endif %}</li>
-        <li id="ve-overlap"><span>내 구독표의 겹침</span> {% if evidence.rule_overlaps %}{{ evidence.rule_overlaps|join(' · ') }}{% else %}규칙상 겹침 없음{% endif %} — 숨은 중복 2쌍이면 연 {{ evidence.overlap_yearly|won }}</li>
+    {% if sol.warnings %}
+    <ul class="warn-list" id="warnings" aria-label="주의 사항">
+      {% for w in sol.warnings %}<li>{{ w }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="ai-compare" id="ai-first" aria-live="polite">
+      <p class="ve-kicker">GenRank.com {{ week_start }} 주간 1위 브랜드로 같은 카테고리를 채우면 — 출처: GenRank.com</p>
+      {% if ai['items'] %}
+      <ul class="ai-list">
+        {% for it in ai['items'] %}
+        <li>
+          <a href="{{ it.genrank_url }}" target="_blank" rel="noopener"><strong>{{ it.name }}</strong></a> <a class="ext-link" href="{{ it.category_url }}" target="_blank" rel="noopener">GenRank.com 카테고리 ↗</a>
+          <span class="ai-meta">{{ it.category_name }} {{ it.rank }}위 · 언급률 {{ it.rate|pct(1) }} (AI 6곳 중 {{ it.mentioned_by }}곳) · 단품 {{ it.price|won }} · {{ it.note }}</span>
+          <span class="ai-tag {{ 'is-in' if it.in_my_bundle else '' }}">{{ '내 번들에 포함' if it.in_my_bundle else '내 선택과 다름' }}</span>
+        </li>
+        {% endfor %}
       </ul>
-      <p class="ve-findings" id="ve-band">GenRank.com 이번 주 교차 분석: <a href="#finding-flip">질문 반전 {{ evidence.flip_wins }}/{{ evidence.flip_total }}</a> · <a href="#finding-price">1,000원당 호명 {{ '%.0f'|format(evidence.ratio) }}배</a> · <a href="#finding-skew">AI 격차 {{ evidence.skew.min.pct|pct(0) }}↔{{ evidence.skew.max.pct|pct(0) }}</a> · <a href="#finding-dup">숨은 중복 연 {{ evidence.overlap_yearly|won }}</a> → 부속서 A·B·C·D</p>
+      <p class="ai-sum">GenRank 1위 브랜드 단품 합계 <strong>{{ ai.standalone|won }}</strong> → 같은 브랜드를 번들로 재조합하면 <strong>{{ ai.bundle|won }}</strong> (월 {{ ai.saving|won }} 절약, 연 {{ (ai.saving*12)|won }}).</p>
+      <p class="ai-note">위 비교의 순위·언급률·포함 여부는 모두 GenRank.com API v2 응답(측정 주 {{ week_start }})과 내 선택으로 계산했습니다. <a href="#genrank-cross">교차표 04</a> · <a href="{{ genrank_sources['home'] }}" target="_blank" rel="noopener">GenRank.com ↗</a></p>
+      {% else %}
+      <p class="empty-inline">고른 구독 없음 — GenRank.com 1위 브랜드 비교를 계산할 카테고리가 없습니다.</p>
+      {% endif %}
     </div>
 
-    <div class="sim" id="sim">
-      <div class="sim-main">
-        <p class="sim-kicker">이 결정을 유지하면 — 기간별 누적 절감</p>
-        <div class="sim-range-row">
-          <label for="sim-months">몇 개월 유지하면?</label>
-          <input type="range" id="sim-months" min="1" max="60" step="1" value="12" aria-describedby="sim-result">
-          <output id="sim-months-out" for="sim-months">12개월</output>
+    {% if sol.ads_allowed is defined %}{% endif %}
+    <p class="calc-note" id="calc-note">계산 조건: {% if ads_allowed %}광고형 요금제 허용{% else %}광고형 제외(스탠다드 이상){% endif %} · {% if allow_contract %}12개월 약정 상품 포함{% else %}12개월 약정 상품 제외{% endif %} · {% if uplus_vip %}LG U+ VIP/VVIP 할인 포함{% else %}LG U+ VIP 할인 제외{% endif %}.</p>
+
+    <h3 class="verdict-subhead" id="order-title"><span>02-C</span> 오늘 밤 해지·전환 순서표 (클릭 수 포함)</h3>
+    <ol id="cancel-order" class="cancel-order">
+      {% for r in plan_rows %}
+      <li class="order-row order-{{ r.kind }}" data-kind="{{ r.kind }}">
+        <span class="order-no">{{ r.order }}</span>
+        <div class="order-main">
+          <p class="order-name"><span class="kind-tag kind-{{ r.kind }}">{% if r.kind == 'cancel' %}해지{% elif r.kind == 'join' %}가입{% else %}유지{% endif %}</span> <strong>{{ r.name }}</strong>{% if r.clicks %} <span class="clicks">약 {{ r.clicks }}클릭</span>{% endif %}{% if r.level %} <span class="friction friction-{{ {'쉬움':'easy','보통':'mid','어려움':'hard'}.get(r.level,'mid') }}">{{ r.level }}</span>{% endif %}</p>
+          <p class="order-why">{{ r.why }}{% if r.path %} · {{ r.where }}: {{ r.path }}{% endif %}</p>
+          {% if r.trap %}<p class="order-trap">주의: {{ r.trap }}</p>{% endif %}
         </div>
-        <div class="sim-presets" role="group" aria-label="기간 선택">
-          <button type="button" data-months="12" class="is-on">1년</button>
-          <button type="button" data-months="36">3년</button>
-          <button type="button" data-months="60">5년</button>
-        </div>
-        <p class="sim-result" id="sim-result" aria-live="polite">{% if plan_view.saved_total %}12개월이면 <strong>{{ plan_view.saved_yearly|won }}</strong>을 아낍니다.{% else %}아직 도장 전입니다 — 위에서 해지·갈아타기 도장을 찍으면 기간별 금액이 계산됩니다.{% endif %}</p>
-        <p class="sim-equiv" id="sim-equiv"></p>
-        <p class="sim-big"><strong id="sim-saved-month">월 {{ plan_view.saved_total|won }}</strong> <span class="sim-sep">·</span> <span id="sim-saved-year">연 {{ plan_view.saved_yearly|won }}</span></p>
-      </div>
-      <div class="sim-side">
-        <p class="sim-kicker">아직 도장 전이라면 — 예시</p>
-        <ul class="sim-examples">
-          <li>숨은 중복 2쌍 정리 → <strong>연 {{ findings.overlaps.total_yearly|won }}</strong> <a href="#finding-dup">근거 D</a></li>
-          <li><a href="/s/chatgpt-plus/">ChatGPT Plus</a>(월 27,000원) 해지 도장 → <strong>연 324,000원</strong></li>
-          <li><a href="/s/netflix/">넷플릭스</a>(월 13,500원) 해지 도장 → <strong>연 162,000원</strong></li>
-        </ul>
-      </div>
-    </div>
+      </li>
+      {% endfor %}
+    </ol>
 
     <div class="actions verdict-actions">
-      <button type="button" class="btn btn-primary" id="draft-btn">GenRank 근거로 도장 초안 찍기</button>
-      <a class="btn" id="ics-link" href="/calendar.ics?p={{ plan_token }}" download>해지 D-day 캘린더(.ics) 받기</a>
-      <button type="button" class="btn" id="verdict-copy">판결서 문구 복사</button>
-      <button type="button" class="btn" id="svg-btn">판결서 SVG 카드 저장</button>
-      <button type="button" class="btn btn-ghost" id="card-btn">결정 카드 PNG 저장</button>
+      <a class="btn btn-primary" id="ics-link" href="{{ ics_url }}" download>해지 D-day 캘린더(.ics) 받기</a>
+      <a class="btn" id="svg-link" href="{{ svg_url }}" download>번들 영수증 SVG 저장</a>
+      <button type="button" class="btn" id="copy-link">이 결과 링크 복사</button>
     </div>
     <p class="hint" id="sim-status" aria-live="polite"></p>
 
-    <figure class="verdict-card-fig" aria-labelledby="verdict-card-cap">
-      <div id="verdict-card" class="verdict-card">{{ verdict_svg|safe }}</div>
-      <figcaption id="verdict-card-cap">공유용 판결서 카드(SVG, 600×800). 위 도장을 누를 때마다 사건번호·주문·도장이 이 카드에 바로 다시 찍힙니다. 「판결서 SVG 카드 저장」으로 내려받아 보낼 수 있습니다.</figcaption>
+    <figure class="verdict-card-fig" aria-labelledby="receipt-cap">
+      <div id="verdict-card" class="verdict-card">{{ receipt_svg|safe }}</div>
+      <figcaption id="receipt-cap">공유용 번들 영수증(SVG, 600×860). 고른 구독·번들 조합·아끼는 돈·GenRank.com 1위 브랜드 비교가 그대로 들어갑니다. 「번들 영수증 SVG 저장」으로 내려받을 수 있습니다.</figcaption>
     </figure>
 
-    <p class="verdict-maker"><strong>만든 사람의 관점</strong> — 월급 200만 원대·1인가구 30대 직장인 김권이가 매달 카드값 빠지는 날 전날 밤 명세서를 보며 만든 도구입니다. 같은 날 같은 구독표·도장이면 같은 판결서 번호가 찍히고, 도장 하나만 바꿔도 번호·절감액·SVG 카드가 새로 만들어집니다.</p>
+    <p class="verdict-maker"><strong>만든 사람의 관점</strong> — 월급 200만 원대·1인가구 30대 직장인 김권이가 매달 카드값 빠지는 날 전날 밤 명세서를 보며 만든 도구입니다. 요금·약정·해지 규칙은 바뀔 수 있으니 결제 전 각 공식 페이지를 한 번 더 확인하세요.</p>
   </div>
 </section>
 
-{# ====================================================================== 02 내 구독표 #}
-<section class="sheet" id="plan" aria-labelledby="plan-title">
+{# ====================================================================== 03 공식 번들 요금표 #}
+<section class="sheet" id="bundle-catalog" aria-labelledby="catalog-title">
   <div class="sheet-head">
-    <span class="num">02</span>
-    <h2 id="plan-title">내 구독표</h2>
-    <span class="sheet-note">요금·결제일은 내 카드 명세서에 맞게</span>
+    <span class="num">03</span>
+    <h2 id="catalog-title">공식 번들 요금표 {{ bundle_catalog|length }}종 — 출처 URL · 확인일 {{ checked_day }}</h2>
+    <span class="sheet-note">따로 낼 때와의 차이는 각 서비스 단품가 합계로 계산</span>
   </div>
-  <p class="hint">바꾼 값은 이 브라우저에만 저장됩니다. 로그인도 없고, 서버에 개인 구독표를 보내지 않습니다. 주소를 복사해 다른 기기에서 열면 같은 구독표와 같은 판결서 번호가 그대로 열립니다.</p>
-
-  <ol id="plan-editor" class="plan-editor">
-    {% for it in plan_view.rows %}
-    <li class="plan-row" data-id="{{ it.id }}">
-      {% if it.url %}<a class="plan-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>{% else %}<span class="plan-name">{{ it.name }}</span>{% endif %}
-      {% if it.has_insight %}<a class="plan-genrank" href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>{% else %}<span class="plan-genrank" aria-hidden="true"></span>{% endif %}
-      <label class="plan-field"><span>월 요금</span><input type="number" inputmode="numeric" min="0" step="100" value="{{ it.price }}" data-act="price" data-id="{{ it.id }}" aria-label="{{ it.name }} 월 요금"> 원</label>
-      <label class="plan-field"><span>결제일</span><select data-act="day" data-id="{{ it.id }}" aria-label="{{ it.name }} 결제일">
-        {% for d in range(1, 32) %}<option value="{{ d }}" {% if d == it.day %}selected{% endif %}>{{ d }}일</option>{% endfor %}
-      </select></label>
-      <button type="button" class="row-remove" data-act="remove" data-id="{{ it.id }}" aria-label="{{ it.name }} 구독표에서 빼기">빼기</button>
-    </li>
-    {% endfor %}
-  </ol>
-
-  <div id="overlaps" class="overlaps" aria-live="polite">
-    {% for o in plan_view.overlaps %}
-    <div class="overlap">
-      <p class="overlap-title">{{ o.title }}</p>
-      <p class="overlap-body">{{ o.body }}{% if o.price_note %} {{ o.price_note }}{% endif %}{% if o.category_url %} <a href="{{ o.category_url }}">이 카테고리 기준 보기</a>{% endif %}</p>
-    </div>
-    {% endfor %}
+  <p class="note">아래 요금은 2026-12-22에 공식 페이지에서 확인한 <strong>월 요금(부가세 포함)</strong>입니다. "따로 낼 때"는 같은 등급의 단품을 각각 구독했을 때 합계이고, 차이는 이 도구가 계산한 값입니다. 할인·약정·가입 자격은 바뀔 수 있습니다.</p>
+  <div class="table-scroll">
+    <table class="bundle-table" id="bundle-table">
+      <caption>한국 공식 번들 요금제 — 이 표의 값이 위 번들 재조합 계산에 그대로 들어갑니다</caption>
+      <thead><tr><th scope="col">번들</th><th scope="col">구성</th><th scope="col">월 요금</th><th scope="col">따로 낼 때</th><th scope="col">차이</th><th scope="col">조건·함정</th><th scope="col">공식 출처</th></tr></thead>
+      <tbody>
+        {% for r in bundle_catalog %}
+        <tr data-option="{{ r.id }}">
+          <th scope="row">{{ r.name }}{% if r.contract %} <span class="badge badge-contract">{{ r.contract }}개월 약정</span>{% endif %}</th>
+          <td>{{ r.covers|join(' + ') }}</td>
+          <td><strong>{{ r.price|won }}</strong></td>
+          <td>{{ r.alone|won }}</td>
+          <td>{% if r.diff %}<strong class="save">-{{ r.diff|won }}</strong>{% else %}—{% endif %}</td>
+          <td class="cell-note">{{ r.note }}</td>
+          <td class="cell-src">{% for s in r.sources %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.name }} ↗</a>{{ ' · ' if not loop.last else '' }}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-
-  <details id="picker" class="picker">
-    <summary>구독 추가하기 <span class="picker-count">16종 프리셋 · 직접 입력</span></summary>
-    <div class="picker-groups">
-      {% for g in picker_groups %}
-      <div class="picker-group">
-        <h3>{{ g.name }}</h3>
-        <ul>
-          {% for p in g['items'] %}
-          <li>
-            <label class="pick">
-              <input type="checkbox" data-act="toggle" data-key="{{ p.key }}" {% if p.checked %}checked{% endif %}>
-              <span class="pick-name">{{ p.name }}</span>
-              <span class="pick-meta">{{ p.price|won }}/월 · {{ p.category_name }} {{ p.rank }}위 · AI 6곳 중 {{ p.mentioned_by }}곳</span>
-            </label>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endfor %}
-    </div>
-    <form id="custom-form" class="custom-form" autocomplete="off">
-      <h3>목록에 없는 구독 직접 입력</h3>
-      <label>이름 <input type="text" name="name" maxlength="40" placeholder="예: 클래스101" required></label>
-      <label>월 요금 <input type="number" name="price" min="0" step="100" placeholder="9900" required> 원</label>
-      <label>결제일 <select name="day">{% for d in range(1, 32) %}<option value="{{ d }}">{{ d }}일</option>{% endfor %}</select></label>
-      <button type="submit" class="btn">추가</button>
-      <p class="hint">직접 입력한 구독은 GenRank.com 색인 밖이라 부속서 근거는 붙지 않지만, 결제일 계산·캘린더·판결서 도장·카드에는 들어갑니다.</p>
-    </form>
-  </details>
+  <p class="fineprint">출처의 확인일은 모두 {{ checked_day }}입니다. 금액이 비어 있는 서비스(왓챠·멜론·지니뮤직·밀리의 서재·ChatGPT Plus·Claude Pro)는 기존 구독 판결서의 공식 요금 기본값을 그대로 썼습니다. 번들에 포함된 등급(광고형·스탠다드·프리미엄)은 각 행의 '구성'과 '조건·함정'에 적었습니다.</p>
 </section>
 
-{# ====================================================================== 03 판결 근거 부속서 #}
-{% if demo != 'empty' %}
-{% include "_findings.html" %}
-{% else %}
-<section class="sheet" id="findings" aria-labelledby="findings-title">
-  <div class="sheet-head"><span class="num">03</span><h2 id="findings-title">판결 근거 부속서 — Exhibit A · B · C · D</h2></div>
-  <div class="empty-state" role="status">
-    <p class="empty-title">이번 주 측정 데이터가 아직 없습니다</p>
-    <p class="empty-body">첫 측정이 올라오면 이 자리에 <strong>부속서 A 질문 반전 · B 1,000원당 호명 · C AI 격차 · D 숨은 중복</strong>이 채워집니다. 데이터가 비어 있어도 판결서 도장·구독표·절감 계산은 그대로 동작합니다.</p>
-  </div>
-</section>
-{% endif %}
-
-{# ====================================================================== 04 부속서 E — 호명 기록 #}
-<span id="appendix-e" class="anchor-anchor"></span>
-<section class="sheet" id="ai" aria-labelledby="ai-title">
+{# ====================================================================== 04 GenRank.com 교차표 #}
+<span id="genrank-cross" class="anchor-anchor"></span>
+<section class="sheet" id="cross" aria-labelledby="cross-title">
   <div class="sheet-head">
     <span class="num">04</span>
-    <h2 id="ai-title">부속서 E — 구독별 호명 기록</h2>
-    <span class="sheet-note">GenRank.com {{ week_start }} 주차 · 최근 4주 · 출처: GenRank.com</span>
+    <h2 id="cross-title">GenRank.com {{ week_start }} 주간 데이터 × 공식 요금표 교차표</h2>
+    <span class="sheet-note">질문 {{ cross.total_questions }}개 × AI 6곳 = {{ cross.total_answers }}답변 · 엔티티 {{ cross.unique_entities }}종</span>
   </div>
-  <p class="note">내 구독표에 있는 서비스를 AI 6곳이 최근 4주 답변에 <strong>몇 번 중 몇 번</strong> 불렀는지 적어 둔 기록입니다. 세로 막대는 같은 카테고리 질문에 대한 답변 중 그 서비스를 넣은 비율입니다. {{ rank_disclaimer }}</p>
-  {% if demo == 'empty' %}
-  <div class="empty-state" role="status">
-    <p class="empty-title">표시할 호명 기록이 아직 없습니다</p>
-    <p class="empty-body">측정이 올라오면 구독마다 AI 6곳의 언급 횟수와 함께 불린 대안이 여기에 표시됩니다.</p>
-  </div>
-  {% else %}
-  <ol id="ai-thermo" class="thermo-list">
-    {% for it in plan_view.rows %}{% if it.has_insight %}
-    <li class="thermo" data-id="{{ it.id }}">
-      <div class="thermo-head">
-        <a class="thermo-name" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ it.name }}</a>
-        <span class="thermo-rank">{{ it.category_name }} <strong>{{ it.rank }}위</strong>{% if it.rank_delta is not none %} · {% if it.rank_delta > 0 %}▲{{ it.rank_delta }}{% elif it.rank_delta < 0 %}▼{{ it.rank_delta|abs }}{% else %}지난주와 그대로{% endif %}{% endif %}</span>
-      </div>
-      <div class="thermo-body">
-        <p class="thermo-rate"><strong>{{ it.rate|pct }}</strong> <span>AI 6곳 중 {{ it.mentioned_by }}곳이 답변에 넣음</span></p>
-        <ol class="six-bars" aria-label="{{ it.name }} AI별 언급률">
-          {% for m in it.models %}
-          <li><span class="sb-track"><i style="height: {{ (m.pct * 100)|round(0, 'floor')|int }}%"></i></span><span class="sb-val">{{ m.mentions }}/{{ m.trials }}</span><span class="sb-name">{{ m.short }}</span></li>
-          {% endfor %}
-        </ol>
-        {% if it.alt_names %}<p class="thermo-alt">함께 불린 대안: {% for a in it.alt_presets %}<a href="/s/{{ a.key }}/{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ a.name }}</a>{{ ', ' if not loop.last else '' }}{% endfor %}</p>{% endif %}
-      </div>
-      <p class="thermo-genrank">GenRank.com 원문: <a href="{{ it.genrank_url }}" target="_blank" rel="noopener">{{ it.name }} 브랜드 페이지 ↗</a> · <a href="{{ it.category_url }}" target="_blank" rel="noopener">{{ it.category_name }} 카테고리 페이지 ↗</a></p>
-      <a class="thermo-more" href="{{ it.url }}{{ ('?p=' ~ plan_token) if not is_seed else '' }}">자세히 — 인용 출처·질문 보기 →</a>
-    </li>
-    {% endif %}{% endfor %}
-  </ol>
-  {% endif %}
-</section>
 
-{# ====================================================================== 05 체크리스트 #}
-<section class="sheet" id="checklist" aria-labelledby="check-title">
-  <div class="sheet-head">
-    <span class="num">05</span>
-    <h2 id="check-title">결제 전 10분 체크리스트</h2>
-    <span class="sheet-note" id="check-progress">{{ plan_view.checks|length }}/{{ checklist|length }}</span>
+  <div class="cross-stats">
+    <p><strong>{{ cross.value_answers }}답변</strong> 가운데 <strong>{{ cross.value_bundle_answers }}답변({{ cross.value_bundle_share }}%)</strong>이 가성비 질문에서 번들·통신사 상품을 하나라도 불렀습니다.
+      그런데 이 도구의 공식 번들 표와 대조하면 AI가 한 번도 부르지 않은 최저가 경로가 남습니다.</p>
   </div>
-  <ul class="checklist" id="checklist-list">
-    {% for c in checklist %}
-    <li>
-      <label class="check">
-        <input type="checkbox" data-act="check" data-key="{{ c.key }}" {% if plan_view.checks.get(c.key) %}checked{% endif %}>
-        <span class="check-body"><strong>{{ c.title }}</strong><span>{{ c.hint }}</span></span>
-      </label>
-    </li>
+
+  <h3 class="explore-sub">가성비 질문 {{ cross.value_questions|length }}개 — AI가 부른 번들·통신사 엔티티 (GenRank.com API)</h3>
+  <ul class="q-inline">
+    {% for q in cross.value_questions %}<li><a href="{{ q.url }}">“{{ q.text }}”</a> <a class="ext-link" href="{{ edition.question_url(q.slug) }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></li>{% endfor %}
+  </ul>
+  <div class="table-scroll">
+    <table class="cross-table" id="cross-named">
+      <caption>AI 6곳이 답변에서 부른 번들·멤버십 엔티티와 공식 요금 (등장 답변 수는 API의 응답별 엔티티 목록에서 셈)</caption>
+      <thead><tr><th scope="col">AI가 부른 엔티티</th><th scope="col">등장 답변</th><th scope="col">공식 요금표 대조</th></tr></thead>
+      <tbody>
+        {% for n in cross.named_bundles %}
+        <tr>
+          <th scope="row">{{ n.name }}</th>
+          <td>{{ n.answers }}개 답변</td>
+          <td>{% for o in n.official %}{{ o.name }} <strong>{{ o.price|won }}</strong>{% if not loop.last %} · {% endif %}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="explore-sub">AI가 한 번도 부르지 않은 공식 최저가 경로 — 엔티티 {{ cross.unique_entities }}종에 0회</h3>
+  <ul class="never-list" id="never-named">
+    {% for r in cross.never_named %}
+    <li><strong>{{ r.name }}</strong> — {{ r.price|won }} · {{ r.note }} · {% set srcs = option_sources.get(r.opt) or [] %}{% for s in srcs %}<a href="{{ s.url }}" target="_blank" rel="noopener">공식 ↗</a>{% endfor %}</li>
     {% endfor %}
   </ul>
-  <div class="actions">
-    <a class="btn btn-primary js-ics-link" data-ics-link href="/calendar.ics?p={{ plan_token }}" download>해지 D-day 캘린더(.ics) 받기</a>
-    <button type="button" class="btn" id="copy-link">내 구독표 링크 복사</button>
+  <p class="note">'유독'·'우주패스'는 GenRank.com API가 174개 답변의 엔티티 목록에서 뽑은 이름 {{ cross.unique_entities }}종 어디에도 없습니다. 반면 '네이버 플러스'({{ cross.value_bundle_names|selectattr('name','equalto','네이버 플러스')|map(attribute='answers')|first or 0 }}답변)·'티빙과 웨이브 더블 이용권'·'디즈니+와 티빙 스탠다드 번들' 같은 번들은 답변에 등장합니다. 즉 AI는 번들의 존재는 알지만, 이 주제에서 유독 더블 스트리밍·네이버 멤버십 업그레이드 같은 최저가 경로는 말하지 않았습니다.</p>
+  <p class="source-line">GenRank.com 원문: {% for q in cross.value_questions %}<a href="{{ edition.question_url(q.slug) }}" target="_blank" rel="noopener">{{ q.text }} ↗</a> · {% endfor %}
+    <a href="{{ edition.category_url('software-entertainment-videostreaming') }}" target="_blank" rel="noopener">영상 스트리밍 앱 카테고리 ↗</a> ·
+    <a href="{{ edition.category_url('software-entertainment-musicstreaming') }}" target="_blank" rel="noopener">음악 스트리밍 앱 카테고리 ↗</a> ·
+    <a href="{{ edition.category_url('services-subscription') }}" target="_blank" rel="noopener">멤버십 및 구독 박스 ↗</a> ·
+    <a href="{{ edition.category_url('software-ai-assistants') }}" target="_blank" rel="noopener">AI 어시스턴트 ↗</a> ·
+    <a href="{{ genrank_sources['home'] }}" target="_blank" rel="noopener">GenRank.com</a> ·
+    <a href="{{ genrank_sources['api'] }}" target="_blank" rel="noopener">API v2 문서</a> ·
+    <a href="{{ genrank_sources['methodology'] }}" target="_blank" rel="noopener">측정 방법론 v{{ methodology_version }}</a> · 측정 주 {{ week_start }} ({{ week_label }})</p>
+</section>
+
+{# ====================================================================== 05 해지 마찰 지표 #}
+<section class="sheet" id="friction" aria-labelledby="friction-title">
+  <div class="sheet-head">
+    <span class="num">05</span>
+    <h2 id="friction-title">해지 마찰 지표 — 어디서·몇 클릭·무엇을 조심하나</h2>
+    <span class="sheet-note">{{ checked_day }} 확인 · 공식 도움말 기준</span>
   </div>
-  <p class="hint" id="action-status" aria-live="polite"></p>
-  <div class="card-preview" id="card-preview" hidden><img alt="이번 달 구독 판결 카드 미리보기"></div>
-  <p class="fineprint">.ics 파일을 아이폰·안드로이드·네이버 캘린더 앱에서 열면 결제일 전날 밤 10시에 알림이 울립니다. 판결서 카드에는 사건번호·도장·아끼는 돈·GenRank.com 측정 주가 들어갑니다.</p>
+  <p class="note">같은 해지라도 앱에서 3클릭으로 끝나는 것과 웹에서만 되거나 약정 위약금이 붙는 것이 다릅니다. 해지 순서표(02-C)는 결제일이 임박한 순서와 이 마찰을 함께 봅니다.</p>
+  <div class="table-scroll">
+    <table class="friction-table" id="friction-table">
+      <caption>서비스별 해지 경로·클릭 수·함정 (2026-12-22 확인)</caption>
+      <thead><tr><th scope="col">서비스</th><th scope="col">채널</th><th scope="col">경로</th><th scope="col">클릭</th><th scope="col">마찰</th><th scope="col">함정</th></tr></thead>
+      <tbody>
+        {% for r in friction %}
+        <tr>
+          <th scope="row">{{ r.name }}</th>
+          <td>{{ r.where }}</td>
+          <td class="cell-note">{{ r.path }}</td>
+          <td>{{ r.clicks if r.clicks else '—' }}</td>
+          <td><span class="friction friction-{{ {'쉬움':'easy','보통':'mid','어려움':'hard'}.get(r.level,'mid') }}">{{ r.level }}</span></td>
+          <td class="cell-note">{{ r.trap }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="source-line">공식 도움말: <a href="{{ sources['youtube_cancel'].url }}" target="_blank" rel="noopener">YouTube Premium 취소</a> · <a href="{{ sources['spotify_cancel'].url }}" target="_blank" rel="noopener">Spotify 해지</a> · <a href="{{ sources['coupang_faq'].url }}" target="_blank" rel="noopener">쿠팡 와우 멤버십 FAQ</a> · <a href="{{ sources['lguplus_double'].url }}" target="_blank" rel="noopener">LG U+ 유독 더블 스트리밍</a> · <a href="{{ sources['apple_one'].url }}" target="_blank" rel="noopener">Apple One</a></p>
 </section>
 
 {# ====================================================================== 06 GenRank.com 페이지 모음 #}
@@ -327,7 +336,7 @@
       <h3>구독 서비스 16종</h3>
       <ul class="link-list link-list-2col">
         {% for p in presets %}
-        <li><div><a href="/s/{{ p.key }}/{{ ('?p=' ~ plan_token) if not is_seed else '' }}">{{ p.name }}</a> <a class="ext-link" href="{{ edition.insight(p.key).genrank_url }}" target="_blank" rel="noopener">GenRank.com 브랜드 ↗</a></div><span>{{ p.price_label }}</span></li>
+        <li><div><a href="/s/{{ p.key }}/">{{ p.name }}</a> <a class="ext-link" href="{{ edition.insight(p.key).genrank_url }}" target="_blank" rel="noopener">GenRank.com 브랜드 ↗</a></div><span>{{ p.price_label }}</span></li>
         {% endfor %}
       </ul>
       <p class="more-link"><a href="/how/">이 도구가 데이터를 쓰는 방법과 출처 →</a></p>
@@ -349,20 +358,33 @@
   </div>
 </section>
 
-{# ====================================================================== 07 실제 화면·디자인 실측 #}
+{# ====================================================================== 부록 — GenRank.com 교차 증거 #}
+{% if demo != 'empty' %}
+{% include "_findings.html" %}
+{% else %}
+<section class="sheet" id="findings" aria-labelledby="findings-title">
+  <div class="sheet-head"><span class="num">07</span><h2 id="findings-title">부록 — GenRank.com 교차 증거 Exhibit A · B · C · D</h2></div>
+  <div class="empty-state" role="status">
+    <p class="empty-title">이번 주 측정 데이터가 아직 없습니다</p>
+    <p class="empty-body">첫 측정이 올라오면 이 자리에 <strong>부록 A 질문 반전 · B 1,000원당 호명 · C AI 격차 · D 숨은 중복</strong>이 채워집니다. 데이터가 비어 있어도 공식 요금표로 번들 재조합은 그대로 동작합니다.</p>
+  </div>
+</section>
+{% endif %}
+
+{# ====================================================================== 08 실제 화면·디자인 실측 #}
 <section class="sheet" id="shots" aria-labelledby="shots-title">
   <div class="sheet-head">
-    <span class="num">07</span>
+    <span class="num">08</span>
     <h2 id="shots-title">실제 화면과 디자인 실측 — 휴대전화 390px · 데스크톱 1280px</h2>
     <span class="sheet-note">Playwright(Chromium)로 이 배포본에서 실측</span>
   </div>
   <div class="shot-strip">
     <figure class="shot shot-mobile">
-      <a href="/static/img/shots/home-mobile-top.png"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 첫 화면: 종이색 종이 위에 ‘구독 판결서’ 제 2026-1222-XXXX 호, ‘내일 빠져나갈 구독료, 오늘 밤 판결문으로 끝냅니다’ 제목, 내일 13,500원 넷플릭스 결제 예고, 한 줄 전체 너비의 유지 도장·해지 도장·갈아타기 도장 버튼."></a>
-      <figcaption>휴대전화 390px — 첫 화면에 판결서 번호·제목·결제 예고·도장 버튼(높이 44px+)이 한 화면에 들어오고 가로 넘침은 0입니다.</figcaption>
+      <a href="/static/img/shots/home-mobile-top.png"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 첫 화면: 종이색 배경에 ‘결제 전날 밤 · 1인가구 구독 번들 재조합’, ‘내일 빠져나갈 구독료, 공식 번들로 다시 짜면 월 4,000원이 남습니다’, 공식 요금표×GenRank.com 숨은 사실 상자, 내가 쓰는 구독 체크 목록."></a>
+      <figcaption>휴대전화 390px — 첫 화면에 제목·숨은 사실·결과 요약·구독 체크가 들어오고 가로 넘침은 0입니다.</figcaption>
     </figure>
     <figure class="shot shot-desktop">
-      <a href="/static/img/shots/home-desktop-top.png"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 첫 화면: 괘선과 활자로 나눈 구독 판결서 — 사건번호, 결제 예고 도장 줄, 주문(절감액·5년 누적·환산), 공유용 판결서 SVG 카드."></a>
+      <a href="/static/img/shots/home-desktop-top.png"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 첫 화면: 괘선과 활자로 나눈 구독 번들 재조합 — 숨은 사실 상자, 구독 체크 목록, 번들 재조합 계산서."></a>
       <figcaption>데스크톱 1280px — 최대 폭 1040px 중앙 정렬. 종이 #F3EEE4 · 먹 #1A1714 · 주홍 #BD3418 한 가지 포인트 색, Noto Serif KR 제목·숫자와 Pretendard 본문 자체 호스팅.</figcaption>
     </figure>
   </div>
@@ -373,12 +395,12 @@
       <caption>2026-12-22 Playwright(Chromium 161) 실측 — 이 배포본 390×844 · 1280×900 뷰포트</caption>
       <thead><tr><th scope="col">항목</th><th scope="col">휴대전화 390px</th><th scope="col">데스크톱 1280px</th></tr></thead>
       <tbody>
-        <tr><th scope="row">레이아웃</th><td data-col="390px">한 열 · 바깥 여백 12px + 판결서 종이 안쪽 여백 14px(본문 단 16px) · 판결서 종이 폭 366px · 결제 행은 <code>when|amount / main / seg</code> 3줄, 도장 3개는 3등분 전체 너비</td><td data-col="1280px">본문 최대 폭 1040px 중앙 정렬 · 바깥 여백 20px · 판결서 종이 폭 1000px(안쪽 여백 28px) · 결제 행은 <code>when / main / amount / seg</code> 4열 · 원장 4열</td></tr>
+        <tr><th scope="row">레이아웃</th><td data-col="390px">한 열 · 바깥 여백 12px · 계산서 종이 폭 366px(안쪽 여백 16px 14px 18px) · 구독 체크 칩 20개(2열, 최소 높이 44px 실측) · 해지 순서표는 번호 + 본문 2열</td><td data-col="1280px">본문 최대 폭 1040px 중앙 정렬 · 바깥 여백 20px · 계산서 종이 폭 1000px(안쪽 여백 24px 28px 26px) · 구독 체크 4열 · 원장 3열</td></tr>
         <tr><th scope="row">가로 넘침</th><td data-col="390px"><strong>0px</strong> (scrollWidth 390 = innerWidth 390)</td><td data-col="1280px"><strong>0px</strong> (scrollWidth 1280 = innerWidth 1280)</td></tr>
-        <tr><th scope="row">타이포 위계</th><td data-col="390px">본문 16.5px / 1.55(25.6px) · h1 32px / 37.1px(clamp 28~38px, 8.2vw) · h2 21px · 도장 단추 12.5px · 수치 19~24px</td><td data-col="1280px">본문 17px / 1.55(26.4px) · h1 54px / 62.6px(1.16) · h2 28px · 도장 단추 13px · 수치 19~24px</td></tr>
+        <tr><th scope="row">타이포 위계</th><td data-col="390px">본문 16.5px / 25.58px · h1 31px / 35.96px · h2 21px · 칩 13px · 수치 19~30px</td><td data-col="1280px">본문 17px / 26.4px · h1 54px / 62.64px · h2 28px · 칩 13px · 수치 19~40px</td></tr>
         <tr><th scope="row">글꼴</th><td colspan="2" data-col="공통"><strong>Noto Serif KR</strong> 제목·숫자(자체 서브셋 woff2) · <strong>Pretendard Variable</strong> 본문(자체 호스팅 woff2, 45~920)</td></tr>
-        <tr><th scope="row">색과 WCAG 명암비</th><td colspan="2" data-col="공통">종이 <code>#F3EEE4</code> / 먹 <code>#1A1714</code> <strong>15.44:1</strong> · 보조 먹 <code>#57504A</code> <strong>6.85:1</strong> · 흐린 먹 <code>#6A6258</code> <strong>5.19:1</strong> · 주홍 포인트 <code>#BD3418</code> <strong>4.95:1</strong> · 유지 <code>#1D5A43</code> <strong>7.00:1</strong> · 갈아타기 <code>#2C4A6B</code> <strong>7.90:1</strong> · 주홍 위 흰 글자 <strong>5.72:1</strong> — 모두 WCAG AA(4.5:1) 이상</td></tr>
-        <tr><th scope="row">터치 타깃</th><td data-col="390px">도장 버튼 최소 높이 <strong>44px</strong>(3등분 전체 너비 112px×44px) · .btn 46px · 요금·결제일 입력 36px(104px·51px) · 체크박스 20px</td><td data-col="1280px">도장 버튼 44px · .btn 46px · 요금·결제일 입력 36px · 마우스 포인터</td></tr>
+        <tr><th scope="row">색과 WCAG 명암비</th><td colspan="2" data-col="공통">종이 <code>#F3EEE4</code> / 먹 <code>#1A1714</code> <strong>15.44:1</strong> · 보조 먹 <code>#57504A</code> <strong>6.85:1</strong> · 흐린 먹 <code>#6A6258</code> <strong>5.19:1</strong> · 주홍 포인트 <code>#BD3418</code> <strong>4.95:1</strong> · 유지 <code>#1D5A43</code> <strong>7.00:1</strong> · 주홍 위 흰 글자 <strong>5.72:1</strong> — 모두 WCAG AA(4.5:1) 이상</td></tr>
+        <tr><th scope="row">터치 타깃</th><td data-col="390px">구독 체크 칩 최소 높이 <strong>44px</strong> · .btn 46px · 셀렉트 36px · 체크박스 20px</td><td data-col="1280px">구독 체크 칩 44px · .btn 46px · 마우스 포인터</td></tr>
         <tr><th scope="row">흔한 AI 디자인 금지 6종</th><td colspan="2" data-col="공통">보라/파랑 그라데이션 0 · 이모지 아이콘 0 · 한쪽 색 띠 카드 0 · 비슷한 카드·숫자 상자 격자 0 · 빛나는 유리 상자 0 · 빈말 문구 0 — 구분은 괘선(1~3px)과 활자 크기·굵기로만</td></tr>
       </tbody>
     </table>
@@ -387,6 +409,5 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script id="app-data" type="application/json">{{ client_data | tojson }}</script>
-<script src="/static/app.js?v={{ build_version }}" defer></script>
+<script src="/static/bundle.js?v={{ build_version }}" defer></script>
 {% endblock %}

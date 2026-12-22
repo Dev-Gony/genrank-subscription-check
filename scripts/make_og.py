@@ -110,9 +110,9 @@ def main() -> None:
     stamp = f"측정 주 {ed.week_start} ({ed.week_label}) · 방법론 v{ed.methodology_version}"
 
     # 홈
-    base("결제일 전날 밤 10분",
-         "내일 빠져나갈 구독료,\n오늘 밤 10분 안에 정리합니다.",
-         "내 구독 결제일 · AI 6곳 언급률 · 대신 부르는 서비스 · .ics 캘린더 · 결정 카드",
+    base("결제 전날 밤 · 구독 번들 재조합",
+         "내일 빠져나갈 구독료,\n공식 번들로 다시 짜면 월 4,000원.",
+         "공식 번들 요금표 21종 × GenRank.com AI 6곳 · 최저가 조합 · 해지 순서(클릭 수) · .ics · 영수증 SVG",
          stamp).save(out / "og-home.png")
 
     base("구독 16종", "구독 16종을 AI 6곳은 어떻게 부르나",

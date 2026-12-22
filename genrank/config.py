@@ -11,8 +11,8 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-APP_NAME = "구독 판결서"
-APP_TAGLINE = "결제 전날 밤 · 1인가구"
+APP_NAME = "구독 번들 재조합"
+APP_TAGLINE = "결제 전날 밤 · 구독 번들 재조합"
 ATTRIBUTION = "출처: GenRank.com"
 GENRANK_HOME = "https://www.genrank.com/ko-kr"
 GENRANK_CONTEST = "https://www.genrank.com/ko-kr/contest"
