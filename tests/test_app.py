@@ -648,3 +648,32 @@ def test_home_resume_cta_and_badge(client):
     html5 = client.get("/?go=1&need=netflix&need=youtube-premium&ai=50").get_data(as_text=True)
     assert "ai=50" in html5.split('id="ics-link"')[1].split(">")[0]
 
+
+def test_vercel_restore_path_keeps_repeated_query_params(monkeypatch):
+    """Vercel rewrite(__p) 래퍼가 need=를 여러 번 온 쿼리를 v[0]만 남겨 버리지 않는지."""
+    import importlib.util
+    from urllib.parse import parse_qs
+    import app as app_module
+
+    class _Dummy:
+        def __init__(self):
+            self.wsgi_app = lambda env, sr: [b"ok"]
+
+    monkeypatch.setattr(app_module, "get_app", lambda: _Dummy())
+    spec = importlib.util.spec_from_file_location("api_index_v6_test", ROOT / "api" / "index.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    seen: dict = {}
+
+    def fake_app(env, sr):
+        seen["PATH_INFO"] = env["PATH_INFO"]
+        seen["QUERY_STRING"] = env["QUERY_STRING"]
+        return [b"ok"]
+
+    wrapper = mod._RestorePath(fake_app)
+    wrapper({"QUERY_STRING": "__p=/&go=1&need=netflix&need=melon&need=coupang-wow&ai=50&day=25"}, lambda *a: None)
+    q = parse_qs(seen["QUERY_STRING"])
+    assert seen["PATH_INFO"] == "/"
+    assert q["need"] == ["netflix", "melon", "coupang-wow"]
+    assert q["go"] == ["1"] and q["ai"] == ["50"] and q["day"] == ["25"] and "__p" not in q
+

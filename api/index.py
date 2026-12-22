@@ -29,7 +29,9 @@ class _RestorePath:
         if "__p" in params:
             original = params.pop("__p")[0]
             environ["PATH_INFO"] = original or "/"
-            environ["QUERY_STRING"] = urlencode({k: v[0] for k, v in params.items()})
+            # need=netflix&need=melon 처럼 같은 이름이 여러 번 온 쿼리도 그대로 살린다
+            # (v5까지는 v[0]만 남겨 첫 구독만 체크되는 버그가 있었다)
+            environ["QUERY_STRING"] = urlencode([(k, v) for k, values in params.items() for v in values])
         return self.wsgi_app(environ, start_response)
 
 
