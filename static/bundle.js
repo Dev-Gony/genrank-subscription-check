@@ -21,9 +21,65 @@
     form.addEventListener("submit", function () { if (timer) clearTimeout(timer); });
   }
 
+  // ---------------------------------------------------------------- 내 선택 저장 · 다음에 다시 열면 그대로 이어짐
+  var statusEl = document.getElementById("sim-status");
+  var SAVE_KEY = "gudok-bundle-v5";
+  var saveStatus = document.getElementById("save-status");
+  function readSaved() {
+    try { var raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function collectSelection() {
+    if (!form) return null;
+    var needs = [];
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="need"]:checked'), function (el) { needs.push(el.value); });
+    var adsEl = form.querySelector('input[name="ads"]');
+    var noconEl = form.querySelector('input[name="nocon"]');
+    var vipEl = form.querySelector('input[name="vip"]');
+    var dayEl = form.querySelector('select[name="day"]');
+    return {
+      needs: needs,
+      ads: !!(adsEl && adsEl.checked) ? "1" : "",
+      nocon: !!(noconEl && noconEl.checked) ? "1" : "",
+      vip: !!(vipEl && vipEl.checked) ? "1" : "",
+      day: dayEl ? dayEl.value : "25",
+      saved_at: new Date().toISOString()
+    };
+  }
+  function saveSelection() {
+    var sel = collectSelection();
+    if (!sel) return null;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(sel)); } catch (e) { /* 사파리 프라이빗 등 */ }
+    if (saveStatus) saveStatus.textContent = " · 저장했습니다(이 브라우저) — 다음에 열면 이 선택 그대로 이어집니다.";
+    return sel;
+  }
+  var params = new URLSearchParams(location.search);
+  var hasSelectionInUrl = params.has("go") || params.has("need");
+  if (form && hasSelectionInUrl) {
+    saveSelection();
+    if (saveStatus) saveStatus.textContent = " · 이 선택은 이 브라우저에 저장되어 다음에 열면 그대로 이어집니다.";
+  } else if (form && !hasSelectionInUrl) {
+    var saved = readSaved();
+    if (saved && saved.needs && saved.needs.length) {
+      var qs = new URLSearchParams();
+      qs.set("go", "1");
+      saved.needs.forEach(function (n) { qs.append("need", n); });
+      if (saved.ads === "1") qs.set("ads", "1");
+      if (saved.nocon === "1") qs.set("nocon", "1");
+      if (saved.vip === "1") qs.set("vip", "1");
+      if (saved.day) qs.set("day", saved.day);
+      location.replace("/?" + qs.toString() + location.hash);
+    }
+  }
+  var saveBtn = document.getElementById("save-plan");
+  if (saveBtn) saveBtn.addEventListener("click", saveSelection);
+  var saveBtn2 = document.getElementById("save-plan-result");
+  if (saveBtn2) saveBtn2.addEventListener("click", function () {
+    saveSelection();
+    if (statusEl) statusEl.textContent = "이 선택을 이 브라우저에 저장했습니다. 다음에 열면 같은 선택으로 바로 계산됩니다.";
+  });
+
   // ---------------------------------------------------------------- 결과 링크 복사
   var copyBtn = document.getElementById("copy-link");
-  var statusEl = document.getElementById("sim-status");
   if (copyBtn) {
     copyBtn.addEventListener("click", function () {
       var url = location.href.split("#")[0];

@@ -670,6 +670,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* ---------- v5: 구독 번들 재조합 ---------- */
 .hl { color: var(--accent); white-space: nowrap; }
 .v5-hero { padding-top: 26px; padding-bottom: 22px; }
+.return-line { margin: 6px 0 8px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+.return-line strong { color: var(--ink); }
+.return-line a { color: var(--ink); font-weight: 700; }
+.link-btn { font: inherit; color: var(--ink); font-weight: 700; background: none; border: 0; border-bottom: 1.5px solid var(--ink); padding: 0 0 1px; cursor: pointer; min-height: 44px; }
+#save-status { color: var(--keep); font-weight: 700; }
 .big-fact { border-top: 2px solid var(--accent); border-bottom: 1px solid var(--ink); padding: 12px 0 10px; margin: 14px 0 12px; }
 .bf-kicker { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .1em; font-weight: 800; color: var(--accent); }
 .bf-main { font-family: "Noto Serif KR", serif; font-size: clamp(17px, 2.1vw, 22px); line-height: 1.45; margin: 0 0 6px; }
@@ -771,7 +776,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   #result .verdict-ledger { grid-template-columns: 1fr; }
   .chosen-row { grid-template-columns: 1fr; }
   .chosen-price { text-align: left; }
-  .bundle-table, .cross-table, .friction-table, .byneed-table { min-width: 620px; }
+  .bundle-table, .cross-table, .friction-table, .byneed-table { min-width: 0; font-size: 11.5px; table-layout: auto; }
+  .bundle-table th, .bundle-table td, .cross-table th, .cross-table td, .friction-table th, .friction-table td, .byneed-table th, .byneed-table td { padding: 4px 4px 4px 0; overflow-wrap: anywhere; }
+  .cell-note, .cell-src { min-width: 0; }
   .ai-list li { grid-template-columns: 1fr; }
   .ai-tag { grid-column: 1; grid-row: auto; justify-self: start; }
 }

@@ -540,6 +540,7 @@ def cross_findings(edition) -> dict:
     total_answers = sum(len(q.get("responses") or []) for q in qs.values())
     all_names: set[str] = set()
     name_answers: Counter = Counter()  # 엔티티 이름 → 등장한 답변 수
+    name_questions: dict[str, list[str]] = {}  # 엔티티 이름 → 등장한 질문 slug
     value_answers = 0
     value_bundle_answers = 0
     value_bundle_names: Counter = Counter()
@@ -557,6 +558,9 @@ def cross_findings(edition) -> dict:
                 if n not in seen:
                     name_answers[n] += 1
                     seen.add(n)
+                    qs_list = name_questions.setdefault(n, [])
+                    if slug not in qs_list:
+                        qs_list.append(slug)
             if is_value:
                 value_answers += 1
                 b = [n for n in seen if BUNDLE_ENTITY_RE.search(n)]
@@ -576,6 +580,8 @@ def cross_findings(edition) -> dict:
             named_bundles.append({
                 "name": n, "answers": c,
                 "official": [{"name": o["name"], "price": o["price"], "id": o["id"]} for o in opts],
+                "questions": [{"slug": sl, "text": qs.get(sl, {}).get("text") or sl,
+                               "url": edition.question_url(sl)} for sl in name_questions.get(n, [])][:3],
             })
     return {
         "total_questions": len(qs), "total_answers": total_answers,
@@ -583,7 +589,11 @@ def cross_findings(edition) -> dict:
         "value_questions": value_qs, "value_answers": value_answers,
         "value_bundle_answers": value_bundle_answers,
         "value_bundle_share": round(100 * value_bundle_answers / value_answers) if value_answers else 0,
-        "value_bundle_names": [{"name": n, "answers": c} for n, c in value_bundle_names.most_common(12)],
+        "value_bundle_names": [{"name": n, "answers": c,
+                                "questions": [{"slug": sl, "text": qs.get(sl, {}).get("text") or sl,
+                                               "url": edition.question_url(sl)}
+                                              for sl in name_questions.get(n, []) if sl in VALUE_QUESTIONS][:2]}
+                               for n, c in value_bundle_names.most_common(12)],
         "named_bundles": named_bundles[:12],
         "never_named": never,
         "uplus_mentions": sum(1 for n in all_names if "유독" in n),

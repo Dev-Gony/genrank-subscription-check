@@ -235,6 +235,18 @@ def main() -> None:
             page.wait_for_timeout(250)
             it["tving3_nocon_chosen"] = page.locator("#chosen-list .chosen-name").all_inner_texts()
 
+            # 7) 내 선택 저장 → 주소 없이 "/"를 다시 열면 저장된 선택으로 이어짐 (다음에 다시 열 날)
+            page.goto(base + "/?go=1&need=tving&need=wavve&need=disney-plus&day=12", wait_until="networkidle")
+            page.wait_for_timeout(250)
+            page.locator("#save-plan").click()
+            page.wait_for_timeout(200)
+            it["save_status"] = page.locator("#save-status").inner_text()
+            page.goto(base + "/", wait_until="networkidle")
+            page.wait_for_timeout(900)
+            it["reopened_url"] = page.url
+            it["reopened_total"] = page.locator("#ledger-total").inner_text()
+            it["next_return_text"] = page.locator("#next-return").inner_text()
+
             report["interactions"] = it
             page.goto(base + "/", wait_until="networkidle")
             page.screenshot(path=str(OUT / "mobile-home-after-interactions.png"), full_page=True)

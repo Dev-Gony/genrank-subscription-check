@@ -414,7 +414,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 f"유독 더블 스트리밍·티빙×웨이브·디즈니+ 티빙 웨이브·쿠팡 와우·Apple One 등, 2026-12-22 공식 확인)과 "
                 f"GenRank.com {edition.week_start} 주차 AI 6곳 데이터를 교차해 최저가 번들 조합·아끼는 돈·"
                 f"해지 순서(클릭 수)·.ics를 즉석 계산합니다. 넷플릭스 스탠다드+유튜브 프리미엄 28,400원 → "
-                f"유독 더블 스트리밍 24,400원. 출처: GenRank.com")
+                f"유독 더블 스트리밍 24,400원. 고른 선택은 브라우저에 저장되어 결제 전날 밤(다음에 다시 열 날)에 그대로 이어집니다. 출처: GenRank.com")
         jsonld = {
             "@context": "https://schema.org", "@type": "WebApplication",
             "name": APP_NAME, "alternateName": "결제 전날 밤 · 구독 번들 재조합",

@@ -4,6 +4,12 @@
 >
 > **배포** https://nae-gudok-jeomgeom.vercel.app · **GitHub** https://github.com/Dev-Gony/genrank-subscription-check · **시연 영상** https://youtu.be/k7LPO8kJQEo · GenRank.com 공모전 2027 개발 트랙 **참가 번호 0252** · 측정 주 2026-12-20 (2026-52주) · 방법론 v7.2
 
+![휴대전화 390px 첫 화면 — 구독 번들 재조합 (숨은 사실 · 구독 체크 · 번들 재조합 계산서)](docs/screenshots/mobile-home.png)
+
+![데스크톱 1280px 첫 화면 — 구독 번들 재조합](docs/screenshots/desktop-home.png)
+
+> **v5.1 (2026-12-22)** — v5 첫 재심사 63.7/80에서 **독창성 3.9→6.7 · 데이터의 새 쓰임 6.7→8.5 · 안정성 8.5→9.5**는 올랐지만, **사용자와 문제 9.2→5.8** (“다시 찾아올 이유 0.8/5”)·**디자인과 만듦새 8.7→6.2** (모바일 완성도 1.7/5)·**GenRank.com 연결 9.7→8.0** (데이터 옆 유효 링크)·**검색 노출 10→9.0**이 내려갔습니다. v5.1은 v5의 번들 재조합 계산기·교차표·해지 순서표를 그대로 두고, v4에서 5/6 심사위원이 인정하던 **「다음에 다시 열 날」+ 브라우저 저장 + 다음 방문 시 이어짐 + .ics 알림**을 첫 화면에 되살리고, 모바일에서 큰 표를 가로 스크롤 없이 접히게 고치고, 교차표의 모든 번들 엔티티 옆에 **GenRank.com 질문 원문 링크**를 붙이고, README에 스크린샷과 페이지별 메타 표를 넣었습니다.
+
 ## 빠른 시작 (Quick Start) — 복사해서 3줄
 ```bash
 git clone https://github.com/Dev-Gony/genrank-subscription-check.git && cd genrank-subscription-check
@@ -37,7 +43,7 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 - **해지 마찰 지표 26종 + 해지 순서표**: 채널(앱/웹 전용/유독 앱 전용), 클릭 수, 함정. 예: 스포티파이는 웹 전용 · 유튜브 프리미엄은 6클릭(youtube.com/paid_memberships) · 유독 더블 스트리밍은 유튜브 직접 결제 중이면 즉시 가입 불가 → **유튜브 프리미엄 먼저 해지(1번) → 유독 더블 가입·계정 연결(2번) → 넷플릭스 해지(3번)** 순서를 자동으로 만듭니다.
 - **.ics 해지 D-day**(`/bundle.ics`) · **번들 영수증 SVG**(`/bundle.svg`, 600×860) · 결과 링크 복사 · 체크를 바꾸면 폼 자동 제출로 서버가 즉시 다시 계산.
 - **안정성**: `?demo=error` / `?demo=empty` / `?demo=loading` 링크를 **첫 화면 하단에 명시적으로 노출**, `/api/edition-status`가 `last_checked`(실시간 확인 시각) · `cron_last_checked`(Cron 마지막 확인)를 반환하고 화면에 그대로 표시.
-- 첫 HTML(`/`)의 GenRank.com 링크 **197개**, 테스트 **37개 통과**, 빌드 `5.0.0`, 390/1280 가로 넘침 **0px** · 콘솔 오류 **0**.
+- 첫 HTML(`/`)의 GenRank.com 링크 **222개**, 테스트 **37개 통과**, 빌드 `5.0.0`, 390/1280 가로 넘침 **0px** · 콘솔 오류 **0**.
 
 ## 공식 요금표 출처 (2026-12-22 확인 · 화면 「03 공식 번들 요금표」에 그대로 표시)
 | 자료 | 공식 URL | 확인한 내용 |
@@ -60,7 +66,7 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 - **카테고리** `https://www.genrank.com/ko-kr/c/software-entertainment-videostreaming` → 열림, 제목 “영상 스트리밍 앱 GenRank.com 순위” (측정 2026-12-20, 1위 넷플릭스 437.0)
 - **브랜드** `https://www.genrank.com/ko-kr/e/%EB%84%B7%ED%94%8C%EB%A6%AD%EC%8A%A4` (넷플릭스) → 열림, 제목 “넷플릭스: GenRank.com 순위”
 - **질문** `https://www.genrank.com/ko-kr/q/video-streaming-apps-ko` → 열림, 제목 “가장 좋은 영상 스트리밍 앱은? | GenRank.com”
-- 첫 HTML(`/`)의 GenRank.com 링크 **197개** = 카테고리 5 + 브랜드 26 + 질문 29 + 교차표·AI 1위 비교의 브랜드/카테고리/질문 링크 + 홈·API·방법론. 링크 규칙(`/ko-kr/c/{key}` · `/ko-kr/e/{slug}` · `/ko-kr/q/{slug}`)은 API 응답의 `key`/`slug`에서 생성.
+- 첫 HTML(`/`)의 GenRank.com 링크 **222개** = 카테고리 5 + 브랜드 26 + 질문 29 + 교차표·AI 1위 비교의 브랜드/카테고리/질문 링크 + 홈·API·방법론. 링크 규칙(`/ko-kr/c/{key}` · `/ko-kr/e/{slug}` · `/ko-kr/q/{slug}`)은 API 응답의 `key`/`slug`에서 생성.
 - 참고: curl·헤드리스 자동 요청은 GenRank.com 앞단의 Vercel Security Checkpoint에 막혀 403/429가 납니다. 링크 검증은 실제 브라우저(Chrome)로 열어 확인했습니다.
 
 ## 디자인 · 모바일 실측 증거 (Playwright Chromium, 2026-12-22 이 배포본 측정 · `screenshots/v5_report.json`)
@@ -79,12 +85,17 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 - 재현: `LD_LIBRARY_PATH=… python3 scripts/v5_check.py` → `screenshots/v5_report.json`(실측값 + 상호작용: 광고형 체크 → 67,980→62,380원 · 멜론 해제 → 53,690원 · 사건번호 변경 · SVG 내려받기 · tving+wavve+disney → 21,500원).
 - CSS는 첫 HTML의 `<style id="app-css">`에 그대로 인라인되어, HTML만 받아도 디자인 토큰(색·글꼴·여백·미디어쿼리)이 보입니다.
 
-## 검색 노출 실측 (페이지마다 고유 title · description · og:image)
-- `/` → `<title>구독 번들 재조합 — 결제 전날 밤, 내 구독 최저가 번들·해지 순서표</title>` · `og-home.png` · canonical `https://nae-gudok-jeomgeom.vercel.app/`
-- `/s/netflix/` → `<title>넷플릭스 구독 판결 — 영상 스트리밍 앱 1위 · AI 6곳 중 6곳 언급 | 구독 번들 재조합</title>` · `og-sub-netflix.png`
-- `/c/software-entertainment-videostreaming/` → `<title>영상 스트리밍 앱 AI 추천 순위 — 2026-12-20 주차 | 구독 번들 재조합</title>`
-- `/q/video-streaming-apps-ko/` → `<title>“가장 좋은 영상 스트리밍 앱은?” — AI 6곳의 답변 | 구독 번들 재조합</title>`
-- 실측: 고유 `og:image` PNG **54장**, `sitemap.xml` **54 URL**, `noindex`·`robots` 차단 없음, 모든 페이지 본문·CSS가 첫 HTML에 SSR, 각 페이지 고유 `canonical` + JSON-LD.
+## 검색 노출 실측 (페이지마다 고유 title · description · og:image · canonical · JSON-LD)
+| 주소 | `<title>` | `og:image` | 구조화 데이터 |
+|---|---|---|---|
+| `/` | 구독 번들 재조합 — 결제 전날 밤, 내 구독 최저가 번들·해지 순서표 | `og-home.png` | WebApplication |
+| `/s/netflix/` | 넷플릭스 구독 판결 — 영상 스트리밍 앱 1위 · AI 6곳 중 6곳 언급 \| 구독 번들 재조합 | `og-sub-netflix.png` | FAQPage |
+| `/c/software-entertainment-videostreaming/` | 영상 스트리밍 앱 AI 추천 순위 — 2026-12-20 주차 \| 구독 번들 재조합 | `og-cat-software-entertainment-videostreaming.png` | — |
+| `/q/video-streaming-apps-ko/` | “가장 좋은 영상 스트리밍 앱은?” — AI 6곳의 답변 \| 구독 번들 재조합 | `og-q-video-streaming-apps-ko.png` | — |
+| `/how/` | 방법·출처·API — 구독 번들 재조합 | `og-how.png` | — |
+| `/s/` · `/c/` | 구독 서비스 16종 … · 구독 카테고리 5곳 … | `og-subs-index.png` · `og-cats-index.png` | — |
+
+- 실측: 고유 `<title>`·`description`·`canonical`·`og:image`(1200×630 PNG **54장**)가 **54개 주소 전부**에 따로 있고, `sitemap.xml` **54 URL**, `noindex`·robots 차단 없음, 모든 페이지 본문·CSS가 첫 HTML에 SSR. 테스트 `test_meta_title_differs_per_page` · `test_per_page_meta_og_image` · `test_sitemap_and_robots`가 페이지별 고유값을 검증합니다.
 
 ## 1. 누가, 언제, 왜 여나
 - **누가:** 월급 200만 원대·1인가구 30대 직장인(만든 사람 김권이 본인).

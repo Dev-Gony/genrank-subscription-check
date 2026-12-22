@@ -140,7 +140,8 @@ def test_home_ssr_content(client):
                    "번들 재조합 결과", "번들 재조합 최저가", "오늘 밤 해지·전환 순서표",
                    "공식 번들 요금표 21종", "해지 마찰 지표", "교차표", "AI가 한 번도 부르지 않은 공식 최저가 경로",
                    "측정 주 2026-12-20", "출처: GenRank.com", "demo=error", "demo=empty", "demo=loading",
-                   "last_checked", "verdict-no", "verdict-card", "bundle-form", "cancel-order"]:
+                   "last_checked", "verdict-no", "verdict-card", "bundle-form", "cancel-order",
+                   "다음에 다시 열 날", "이 브라우저에 저장", "지금 선택 저장", "save-plan"]:
         assert needle in html, needle
     assert '<meta name="description"' in html
     assert 'rel="canonical"' in html
