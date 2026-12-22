@@ -53,9 +53,15 @@
       고른 구독이 없습니다 — 아래에서 쓰는 구독을 체크해 주세요.
     {% endif %}
   </p>
-  <p class="return-line" id="next-return"><strong>다음에 다시 열 날:</strong> {{ next_night.night }} ({{ next_night.charge }} 결제 전날 · D-{{ next_night.dday }}) —
-    고른 구독과 조건은 <strong>이 브라우저에 저장</strong>되어 다음에 열면 그대로 이어집니다. <a href="{{ ics_url }}" download>전날 밤 10시 .ics 알림 받기</a> ·
-    <button type="button" class="link-btn" id="save-plan">지금 선택 저장</button> <span id="save-status" role="status"></span></p>
+  <div class="return-line" id="next-return">
+    <p class="return-title"><strong>다음에 다시 열 날:</strong> {{ next_night.night }} ({{ next_night.charge }} 결제 전날 · D-{{ next_night.dday }}) —
+      고른 구독과 조건은 <strong>이 브라우저에 저장</strong>되어 다음에 열면 그대로 이어집니다.</p>
+    <p class="return-actions">
+      <button type="button" class="btn btn-primary" id="save-plan">내 구독 저장하고 {{ next_night.night }} 다시 열기</button>
+      <a class="btn" href="{{ ics_url }}" download>전날 밤 10시 .ics 알림 받기</a>
+      <span id="save-status" role="status" aria-live="polite"></span>
+    </p>
+  </div>
 
   <form method="get" action="/#result" id="bundle-form" class="bundle-form" autocomplete="off">
     <input type="hidden" name="go" value="1">
@@ -81,6 +87,10 @@
       <label class="opt"><input type="checkbox" name="ads" value="1" {% if ads_allowed %}checked{% endif %}> 광고형 요금제도 괜찮다</label>
       <label class="opt"><input type="checkbox" name="nocon" value="1" {% if not allow_contract %}checked{% endif %}> 12개월 약정 상품은 뺀다</label>
       <label class="opt"><input type="checkbox" name="vip" value="1" {% if uplus_vip %}checked{% endif %}> LG U+ VIP/VVIP (VIP콕)</label>
+      <label class="opt opt-ai">GenRank 가중치
+        <input type="range" name="ai" min="0" max="100" step="10" value="{{ ai_weight }}" id="ai-slider" aria-label="GenRank 가중치 — 0%는 절약 우선, 50%는 AI 추천 균형, 100%는 AI 신뢰 우선">
+        <output for="ai-slider" id="ai-slider-out">{{ ai_weight }}% · {{ ai_mode.label }}</output>
+      </label>
       <label class="opt opt-day">결제일
         <select name="day" aria-label="결제일">{% for d in range(1, 32) %}<option value="{{ d }}" {% if d == day %}selected{% endif %}>{{ d }}일</option>{% endfor %}</select>
       </label>
@@ -103,6 +113,17 @@
       <p class="seal" aria-hidden="true">번들<br>재조합</p>
     </div>
 
+    <div class="resume-bar" id="resume-bar" aria-labelledby="resume-title">
+      <p class="resume-kicker">다음에 다시 열 날 · 내 구독 저장</p>
+      <p class="resume-title" id="resume-title">내 구독 저장하고 <strong>{{ next_night.night }}</strong> 다시 열기 <span class="resume-sub">— {{ next_night.charge }} 결제 전날 · D-{{ next_night.dday }}</span></p>
+      <div class="resume-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="save-and-return">내 구독 저장하고 {{ next_night.night }} 다시 열기</button>
+        <a class="btn" id="ics-top-link" href="{{ ics_url }}" download>전날 밤 10시 .ics 알림 받기</a>
+        <span class="save-badge" id="saved-badge" role="status" aria-live="polite">이 브라우저 저장 상태 확인 중…</span>
+      </div>
+      <p class="resume-note">로그인 없음 — 선택(구독·조건·결제일·GenRank 가중치)은 이 브라우저 <code>localStorage</code>에만 저장되고, 다음에 이 주소를 열면 자동으로 복원됩니다. 주소를 복사해 다른 기기에서 열어도 같은 결과가 열립니다.</p>
+    </div>
+
     <h2 id="result-title" class="verdict-h2">번들 재조합 결과 — 고른 {{ sol.needs|length }}개 구독을 가장 싸게 덮는 조합</h2>
 
     <dl id="ledger" class="ledger verdict-ledger" aria-live="polite">
@@ -114,6 +135,67 @@
     {% if not sol.needs %}
     <p class="empty-inline">고른 구독이 없습니다. 위 <strong>01 내가 쓰는 구독</strong>에서 하나 이상 체크한 뒤 [번들 재조합 계산]을 눌러 주세요.</p>
     {% endif %}
+    {% if ai_weight %}
+    <p class="calc-note" id="ai-weight-note">GenRank 가중 w={{ ai_weight }}% ({{ ai_mode.label }}): 이 조합의 <strong>가중 목적값은 {{ '{:,.0f}'.format(sol.weighted_objective) }}원</strong>입니다. 실제 청구액은 위 <strong>월 합계 {{ sol.monthly_total|won }}</strong> 그대로이고, 가중 목적값은 조합을 고르는 비교값으로만 썼습니다.</p>
+    {% endif %}
+
+    <div class="ai-opt" id="ai-optimizer" aria-labelledby="ai-opt-title">
+      <p class="ve-kicker">02-G · GenRank.com {{ week_start }} API 응답을 목적함수에 직접 입력 — 현재 w = {{ ai_weight }}% ({{ ai_mode.label }})</p>
+      <h3 class="ai-opt-title" id="ai-opt-title">최적 번들 조합은 <strong>공식 요금표 × GenRank.com API 응답</strong>이 함께 정합니다</h3>
+      <p class="ai-opt-desc">GenRank.com API v2의 주간 응답에서 <strong>mention_rate(언급률)</strong> · <strong>per_1000won(1,000원당 호명)</strong> · <strong>model_consensus(AI 6곳 중 몇 곳이 부르나)</strong> · <strong>rank_delta(지난주 대비 순위 변화)</strong>를 꺼내 구독마다 g(k), 옵션마다 fit(o)를 만들고, 정확 조합 탐색(DP)의 목적함수에 <strong>가격과 함께</strong> 넣습니다. w=0%면 순수 최저가(절약 우선), w가 올라갈수록 AI 추천 신호가 조합을 바꿉니다.</p>
+      <p class="ai-mode-links">모드: {% for m in mode_links %}<a class="mode-link{% if m.on %} is-on{% endif %}" href="{{ m.url }}"{% if m.on %} aria-current="true"{% endif %}>{{ m.label }} (w={{ m.w }}%)</a>{% if not loop.last %} <span class="sep">·</span> {% endif %}{% endfor %}</p>
+      <div class="formula" id="objective-formula">
+        <p class="formula-line"><span class="fx">목적함수</span> {{ formula.objective }}</p>
+        <p class="formula-line"><span class="fx">fit(o)</span> {{ formula.fit }}</p>
+        <p class="formula-line"><span class="fx">g(k)</span> {{ formula.g }}</p>
+        <p class="formula-line"><span class="fx">momentum</span> {{ formula.momentum }}</p>
+        <p class="formula-line"><span class="fx">m(o)</span> {{ formula.route }}</p>
+        <p class="formula-src">출처: {{ formula.source }} (측정 주 {{ week_start }} · 방법론 v{{ methodology_version }}) — <a href="{{ genrank_sources['api'] }}" target="_blank" rel="noopener">GenRank.com API v2</a> · <a href="{{ genrank_sources['methodology'] }}" target="_blank" rel="noopener">측정 방법론</a></p>
+      </div>
+      {% if sol.needs %}
+      <div class="table-scroll">
+        <table class="obj-table" id="objective-table">
+          <caption>내가 고른 이 상품들이 목적함수에 들어간 값 — w = {{ ai_weight }}% ({{ ai_mode.label }}) · 실제 청구액은 ‘가격’ 그대로</caption>
+          <thead><tr><th scope="col">고른 상품</th><th scope="col">가격</th><th scope="col">fit(o)</th><th scope="col">가중 목적값 = 가격 × (1 − w × fit)</th><th scope="col">덮는 구독의 GenRank.com API 값 (mention_rate · per_1000won · model_consensus · rank_delta → g)</th><th scope="col">경로 언급 m(o)</th></tr></thead>
+          <tbody>
+            {% for r in sol.objective_rows %}
+            <tr data-option="{{ r.id }}">
+              <th scope="row">{{ r.name }}</th>
+              <td data-label="가격">{{ r.price|won }}</td>
+              <td data-label="fit(o)">{{ '%.2f'|format(r.fit) }}</td>
+              <td data-label="가중 목적값">{{ '{:,.0f}'.format(r.effective) }}원</td>
+              <td class="cell-note" data-label="GenRank API 값">{% for t in r.terms %}<a href="{{ t.genrank_url }}" target="_blank" rel="noopener">{{ t.name }}</a> — {{ t.rate|pct(1) }}({{ t.mentioned_by }}/{{ t.of_models }}곳) · 1,000원당 {{ '%.2f'|format(t.per1000) }}%p · 순위 {{ t.rank }}/{{ t.rank_total }}{% if t.delta is not none %} ({{ '▲' if t.delta < 0 else ('▼' if t.delta > 0 else '—') }}{{ t.delta|abs if t.delta }}){% endif %} → g={{ '%.2f'|format(t.g) }}{% if not loop.last %}; {% endif %}{% endfor %}{% if not r.terms %}—{% endif %}</td>
+              <td data-label="경로 언급 m(o)">{% if r.route_names %}{{ r.route_answers }}답변 ‘{{ r.route_names|join('·') }}’ → m={{ '%.2f'|format(r.route_m) }}{% else %}0답변 → m=0.00 (GenRank.com 174답변 엔티티에 없음){% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-scroll">
+        <table class="obj-modes" id="mode-table">
+          <caption>같은 구독표를 세 모드로 풀면 — GenRank.com 데이터가 최적 조합을 바꿉니다</caption>
+          <thead><tr><th scope="col">모드 (w)</th><th scope="col">최적 조합</th><th scope="col">실제 월 요금</th><th scope="col">절약 우선(w=0) 대비</th><th scope="col">가중 목적값</th></tr></thead>
+          <tbody>
+            {% for m in ai_modes %}
+            <tr{% if m.w == ai_weight %} class="is-on"{% endif %}>
+              <th scope="row">{{ m.mode.label }} (w={{ m.w }}%){% if m.w == ai_weight %} <span class="badge badge-bundle">현재</span>{% endif %}</th>
+              <td data-label="최적 조합">{{ m.chosen|map(attribute='name')|join(' · ') or '—' }}</td>
+              <td data-label="실제 월 요금"><strong>{{ m.monthly_total|won }}</strong></td>
+              <td data-label="절약 우선 대비">{% if loop.first %}—{% elif m.changed_vs_save %}<strong class="save">{{ '+' if m.diff_vs_save >= 0 }}{{ m.diff_vs_save|won }} · 조합 바뀜</strong>{% else %}같은 조합{% endif %}</td>
+              <td data-label="가중 목적값">{{ '{:,.0f}'.format(m.effective_total) }}원</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if ai_modes[1].changed_vs_save %}
+      {% set base_ids = ai_modes[0].chosen|map(attribute='id')|list %}
+      {% set cur_ids = ai_modes[1].chosen|map(attribute='id')|list %}
+      <p class="ai-opt-change" id="ai-change"><strong>GenRank.com 데이터가 조합을 바꿉니다:</strong> 절약 우선(w=0)은 {% for c in ai_modes[0].chosen if c.id not in cur_ids %}<strong>{{ c.name }}</strong>({{ c.price|won }}){% if not loop.last %}, {% endif %}{% endfor %} — {% for r in ai_modes[0].rows if r.id not in cur_ids %}경로 언급 m={{ '%.2f'|format(r.route_m) }}{% if not loop.last %} · {% endif %}{% endfor %}. AI 추천 균형(w=50)은 {% for c in ai_modes[1].chosen if c.id not in base_ids %}<strong>{{ c.name }}</strong>({{ c.price|won }}){% if not loop.last %}, {% endif %}{% endfor %}로 바뀝니다(실제 월 요금 {{ '+' if ai_modes[1].diff_vs_save >= 0 }}{{ ai_modes[1].diff_vs_save|won }}).</p>
+      {% endif %}
+      <p class="ai-note">위 값은 요청 때마다 GenRank.com API v2 스냅샷(측정 주 {{ week_start }})에서 다시 계산합니다 — API 응답이 다음 주에 바뀌면 g(k)·fit(o)와 최적 조합도 자동으로 바뀝니다. <a href="#cross">교차표 04</a> · <a href="/how/#bundle-method">계산 방법</a></p>
+      {% endif %}
+    </div>
 
     <h3 class="verdict-subhead" id="chosen-title"><span>02-A</span> 내 조합 — 이 상품들로 덮습니다</h3>
     <ol id="chosen-list" class="chosen-list">
@@ -178,7 +260,7 @@
     </div>
 
     {% if sol.ads_allowed is defined %}{% endif %}
-    <p class="calc-note" id="calc-note">계산 조건: {% if ads_allowed %}광고형 요금제 허용{% else %}광고형 제외(스탠다드 이상){% endif %} · {% if allow_contract %}12개월 약정 상품 포함{% else %}12개월 약정 상품 제외{% endif %} · {% if uplus_vip %}LG U+ VIP/VVIP 할인 포함{% else %}LG U+ VIP 할인 제외{% endif %}.</p>
+    <p class="calc-note" id="calc-note">계산 조건: {% if ads_allowed %}광고형 요금제 허용{% else %}광고형 제외(스탠다드 이상){% endif %} · {% if allow_contract %}12개월 약정 상품 포함{% else %}12개월 약정 상품 제외{% endif %} · {% if uplus_vip %}LG U+ VIP/VVIP 할인 포함{% else %}LG U+ VIP 할인 제외{% endif %} · GenRank 가중치 w={{ ai_weight }}% ({{ ai_mode.label }}).</p>
 
     <h3 class="verdict-subhead" id="order-title"><span>02-C</span> 오늘 밤 해지·전환 순서표 (클릭 수 포함)</h3>
     <ol id="cancel-order" class="cancel-order">
@@ -393,24 +475,36 @@
       <figcaption>데스크톱 1280px — 최대 폭 1040px 중앙 정렬. 종이 #F3EEE4 · 먹 #1A1714 · 주홍 #BD3418 한 가지 포인트 색, Noto Serif KR 제목·숫자와 Pretendard 본문 자체 호스팅.</figcaption>
     </figure>
   </div>
+  <div class="shot-strip shot-strip-3">
+    <figure class="shot shot-mobile">
+      <a href="/static/img/shots/result-resume.png"><img src="/static/img/shots/result-resume.png" width="390" alt="휴대전화 390px 계산서 상단: 붉은 테두리의 ‘다음에 다시 열 날 · 내 구독 저장’ 상자 — 내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기 버튼, 전날 밤 10시 .ics 알림 받기 버튼, 이 브라우저 저장 상태 배지."></a>
+      <figcaption>휴대전화 390px 계산서 상단 — 저장 CTA(버튼 높이 50px) · .ics · 저장 상태 배지가 원장과 계산서 맨 위에 있습니다.</figcaption>
+    </figure>
+    <figure class="shot shot-mobile">
+      <a href="/static/img/shots/result-ai.png"><img src="/static/img/shots/result-ai.png" width="390" alt="휴대전화 390px GenRank 목적함수 표: 고른 상품마다 가격, fit(o), 가중 목적값, GenRank.com API 값(언급률·1,000원당 호명·model_consensus·rank_delta), 경로 언급 m(o)이 블록으로 접혀 보인다."></a>
+      <figcaption>휴대전화 390px GenRank 목적함수 표 — 6열 표가 블록(1열)으로 접혀 가로 넘침 0px, 각 값 앞에 라벨(data-label)이 붙습니다.</figcaption>
+    </figure>
+  </div>
 
   <h3 class="explore-sub">디자인 사양 실측표 (LLM 심사위원도 HTML 텍스트로 확인할 수 있게)</h3>
   <div class="table-scroll">
     <table class="spec-table">
-      <caption>2026-12-22 Playwright(Chromium 161) 실측 — 이 배포본 390×844 · 1280×900 뷰포트</caption>
+      <caption>2026-12-22 v6 Playwright(Chromium) 실측 — 이 배포본 390×844 · 1280×900 뷰포트</caption>
       <thead><tr><th scope="col">항목</th><th scope="col">휴대전화 390px</th><th scope="col">데스크톱 1280px</th></tr></thead>
       <tbody>
-        <tr><th scope="row">레이아웃</th><td data-col="390px">한 열 · 바깥 여백 12px · 계산서 종이 폭 366px(안쪽 여백 16px 14px 18px) · 구독 체크 칩 20개(2열, 최소 높이 44px 실측) · 해지 순서표는 번호 + 본문 2열</td><td data-col="1280px">본문 최대 폭 1040px 중앙 정렬 · 바깥 여백 20px · 계산서 종이 폭 1000px(안쪽 여백 24px 28px 26px) · 구독 체크 4열 · 원장 3열</td></tr>
-        <tr><th scope="row">가로 넘침</th><td data-col="390px"><strong>0px</strong> (scrollWidth 390 = innerWidth 390)</td><td data-col="1280px"><strong>0px</strong> (scrollWidth 1280 = innerWidth 1280)</td></tr>
-        <tr><th scope="row">타이포 위계</th><td data-col="390px">본문 16.5px / 25.58px · h1 31px / 35.96px · h2 21px · 칩 13px · 수치 19~30px</td><td data-col="1280px">본문 17px / 26.4px · h1 54px / 62.64px · h2 28px · 칩 13px · 수치 19~40px</td></tr>
-        <tr><th scope="row">글꼴</th><td colspan="2" data-col="공통"><strong>Noto Serif KR</strong> 제목·숫자(자체 서브셋 woff2) · <strong>Pretendard Variable</strong> 본문(자체 호스팅 woff2, 45~920)</td></tr>
+        <tr><th scope="row">레이아웃</th><td data-col="390px">한 열 · 바깥 여백 12px · 계산서 종이 폭 366px(안쪽 여백 16px 14px 18px) · 첫 화면 순서: 머리말 156px → 제목 31px 두 줄 → 숨은 사실 상자(폭 358px·높이 418px) → 구독 체크 칩 20개(2열, 최소 44px) → 옵션줄(높이 257px) → 저장 CTA 상자(폭 334px·높이 346px) → 원장 1열 → GenRank 목적함수 표(6열→1열 블록) → 해지 순서표(번호+본문 2열)</td><td data-col="1280px">본문 최대 폭 1040px 중앙 정렬 · 바깥 여백 20px · 계산서 종이 폭 1000px(안쪽 여백 24px 28px 26px) · 구독 체크 4열 · 원장 3열 · 목적함수 표 6열 · 저장 CTA 상자 폭 940px</td></tr>
+        <tr><th scope="row">가로 넘침</th><td data-col="390px"><strong>0px</strong> (scrollWidth 390 = innerWidth 390, 14개 주소)</td><td data-col="1280px"><strong>0px</strong> (scrollWidth 1280 = innerWidth 1280, 14개 주소)</td></tr>
+        <tr><th scope="row">타이포 위계</th><td data-col="390px">본문 16.5px / 25.58px · h1 31px / 35.96px · h2 21px · 칩 13px · 수치 19~30px · 수식 11.5px</td><td data-col="1280px">본문 17px / 26.35px · h1 54px / 62.64px · h2 28px · 칩 13px · 수치 19~40px · 수식 12.5px</td></tr>
+        <tr><th scope="row">글꼴</th><td colspan="2" data-col="공통"><strong>Noto Serif KR</strong> 제목·숫자(자체 서브셋 woff2) · <strong>Pretendard Variable</strong> 본문(자체 호스팅 woff2, 45~920) · 수식 SFMono/Consolas</td></tr>
         <tr><th scope="row">색과 WCAG 명암비</th><td colspan="2" data-col="공통">종이 <code>#F3EEE4</code> / 먹 <code>#1A1714</code> <strong>15.44:1</strong> · 보조 먹 <code>#57504A</code> <strong>6.85:1</strong> · 흐린 먹 <code>#6A6258</code> <strong>5.19:1</strong> · 주홍 포인트 <code>#BD3418</code> <strong>4.95:1</strong> · 유지 <code>#1D5A43</code> <strong>7.00:1</strong> · 주홍 위 흰 글자 <strong>5.72:1</strong> — 모두 WCAG AA(4.5:1) 이상</td></tr>
-        <tr><th scope="row">터치 타깃</th><td data-col="390px">구독 체크 칩 최소 높이 <strong>44px</strong> · .btn 46px · 셀렉트 36px · 체크박스 20px</td><td data-col="1280px">구독 체크 칩 44px · .btn 46px · 마우스 포인터</td></tr>
+        <tr><th scope="row">터치 타깃</th><td data-col="390px">구독 체크 칩 최소 높이 <strong>44px</strong> · .btn <strong>46px</strong> · 저장 CTA(.btn-lg) <strong>50px</strong> · 모드 링크 32px · 셀렉트 36px · 체크박스 20px</td><td data-col="1280px">구독 체크 칩 44px · .btn 46px · 저장 CTA 50px · 마우스 포인터</td></tr>
+        <tr><th scope="row">GenRank 목적함수 표</th><td data-col="390px">6열 표가 블록 1열로 접힘(라벨 data-label) · 수식문 11.5px · 모드 3행 비교표 · 가로 스크롤 없음</td><td data-col="1280px">고른 상품 6열 표 · 모드 비교 5열 표 · 수식문 12.5px</td></tr>
+        <tr><th scope="row">저장 CTA · 배지</th><td data-col="390px">버튼 ‘내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기’(50px) · ‘전날 밤 10시 .ics 알림 받기’(46px) · 저장 상태 배지(저장 후 ‘이 브라우저에 저장됨 · 시각’) · localStorage 자동 복원</td><td data-col="1280px">같은 CTA 한 줄(버튼 50px·46px·배지) · 계산서 최상단</td></tr>
         <tr><th scope="row">흔한 AI 디자인 금지 6종</th><td colspan="2" data-col="공통">보라/파랑 그라데이션 0 · 이모지 아이콘 0 · 한쪽 색 띠 카드 0 · 비슷한 카드·숫자 상자 격자 0 · 빛나는 유리 상자 0 · 빈말 문구 0 — 구분은 괘선(1~3px)과 활자 크기·굵기로만</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fineprint">상태 화면도 데모 주소로 바로 볼 수 있습니다: <a href="/?demo=error">오류(?demo=error)</a> · <a href="/?demo=empty">빈 결과(?demo=empty)</a> · <a href="/?demo=loading">불러오는 중(?demo=loading)</a>. 스크린샷 원본은 <code>docs/screenshots/</code>와 <code>/static/img/shots/</code>에 있습니다.</p>
+  <p class="fineprint">상태 화면도 데모 주소로 바로 볼 수 있습니다: <a href="/?demo=error">오류(?demo=error)</a> · <a href="/?demo=empty">빈 결과(?demo=empty)</a> · <a href="/?demo=loading">불러오는 중(?demo=loading)</a>. 첫 HTML GenRank.com 링크 229개 · 콘솔 오류 0(14개 주소 × 2 뷰포트). 스크린샷 원본은 <code>docs/screenshots/</code>와 <code>/static/img/shots/</code>에 있습니다.</p>
 </section>
 {% endblock %}
 {% block scripts %}

@@ -7,6 +7,10 @@
   · FRICTION           : 서비스별 해지 경로·단계 수·함정(앱/웹/약정/자동결제).
   · solve()            : 고른 구독(needs)을 가장 싸게 덮는 번들·단품 조합을 정확 탐색
                          (Exact set-cover · 메모이제이션 · 배타 그룹). "Knapsack/solver".
+                         v6부터 GenRank.com API 응답(mention_rate·per_1000won·model_consensus·
+                         rank_delta)이 만든 fit(o)를 목적함수에 직접 넣는다(가중치 w).
+  · genrank_signals()  : GenRank.com API v2 스냅샷 → 구독별 g(k)·경로별 m(o).
+  · compare_modes()    : w=0(절약 우선)·50%(AI 추천 균형)·100%(AI 신뢰 우선) 최적해 비교.
   · ai_first()         : 같은 카테고리를 GenRank.com 주간 1위 브랜드로 채웠을 때의 단품 가격
                          — GenRank.com API 응답(스냅샷)의 순위·언급률을 그대로 사용.
   · cross_findings()   : GenRank.com API 응답(질문 29개 × AI 6곳 = 174답변, 엔티티 296종)에서
@@ -370,8 +374,173 @@ FRICTION = {
 
 
 # ---------------------------------------------------------------------------
-# 계산
+# v6 — GenRank.com API 응답을 최적화 목적함수에 직접 입력한다
+#   mention_rate · per_1000won · model_consensus · rank_delta → g(k) → fit(o)
 # ---------------------------------------------------------------------------
+GENRANK_WEIGHTS = {"mention_rate": 0.40, "per_1000won": 0.30, "model_consensus": 0.20, "rank_delta": 0.10}
+ROUTE_CAP = 5  # m(o) = min(1, 그 통로·브랜드를 부른 GenRank.com 답변 수 / 5)
+FIT_NEED_WEIGHT = 0.6   # fit(o) = 0.6 × 평균 g(k) + 0.4 × m(o)
+FIT_ROUTE_WEIGHT = 0.4
+AI_WEIGHT_MODES = [
+    {"w": 0, "key": "save", "label": "절약 우선", "desc": "가격만 최소화 (w = 0)"},
+    {"w": 50, "key": "balance", "label": "AI 추천 균형", "desc": "가격 × GenRank.com 추천 신호 (w = 0.5)"},
+    {"w": 100, "key": "trust", "label": "AI 신뢰 우선", "desc": "GenRank.com 추천 신호 우선 (w = 1.0)"},
+]
+
+# 옵션 id → 그 경로·브랜드를 가리키는 GenRank.com 답변 엔티티 이름들.
+# (GenRank.com /questions/{slug}/results 의 responses[].entities[].name 과 같은 이름)
+OPTION_ENTITIES = {
+    "netflix-ad": ["넷플릭스"], "netflix-std": ["넷플릭스"], "netflix-prem": ["넷플릭스"],
+    "tving-ad": ["TVING"], "tving-basic": ["TVING"], "tving-std": ["TVING"], "tving-prem": ["TVING"],
+    "disney-ad": ["디즈니+"], "disney-std": ["디즈니+"], "disney-prem": ["디즈니+"],
+    "wavve-ad": ["Wavve"], "wavve-basic": ["Wavve"], "wavve-std": ["Wavve"], "wavve-prem": ["Wavve"],
+    "watcha-basic": ["왓챠"], "watcha-prem": ["왓챠"],
+    "youtube-premium": ["유튜브 프리미엄"], "youtube-music": ["YouTube Music"],
+    "spotify-basic": ["Spotify"], "spotify-prem": ["Spotify"],
+    "melon": ["Melon"], "genie": ["지니뮤직"],
+    "apple-music": ["애플뮤직"], "apple-tv": ["Apple TV+"], "apple-arcade": ["Apple Arcade"], "icloud50": [],
+    "coupang-wow": ["쿠팡 와우", "와우 멤버십"], "coupang-play": ["쿠팡플레이"],
+    "naver-membership": ["네이버 플러스"], "milly": ["밀리의 서재"],
+    "chatgpt-plus": ["ChatGPT Plus"], "claude-pro": ["Claude Pro"],
+    # 공식 번들 — 그 번들·통로를 가리키는 엔티티 (AI가 실제로 부른 경로만 m(o) > 0)
+    "naver-netflix-ad": ["네이버 플러스"], "naver-netflix-std": ["네이버 플러스"],
+    "naver-netflix-prem": ["네이버 플러스"], "naver-spotify-basic": ["네이버 플러스"],
+    "uplus-double-ad": ["유독", "유독Pick"], "uplus-double-std": ["유독", "유독Pick"],
+    "uplus-double-prem": ["유독", "유독Pick"], "uplus-youtube-pick": ["유독", "유독Pick"],
+    "uplus-vip-youtube-pick": ["유독", "유독Pick"], "uplus-vip-double-ad": ["유독", "유독Pick"],
+    "tuniverse-youtube": ["T우주", "SKT T우주"], "tuniverse-tving-wavve-ad": ["T우주", "SKT T우주"],
+    "tving-wavve-double-ad": ["티빙과 웨이브 더블 이용권", "티빙+웨이브 결합", "광고형 더블 이용권"],
+    "tving-wavve-double-slim": ["티빙과 웨이브 더블 이용권", "티빙+웨이브 결합"],
+    "tving-wavve-double-basic": ["티빙과 웨이브 더블 이용권", "티빙+웨이브 결합"],
+    "tving-wavve-double-std": ["티빙+웨이브 더블 스탠다드", "티빙과 웨이브 더블 이용권"],
+    "tving-wavve-double-prem": ["티빙과 웨이브 더블 이용권"],
+    "disney-tving-bundle": ["디즈니+와 티빙 스탠다드 번들"],
+    "disney-tving-wavve-bundle": ["디즈니+·티빙·웨이브 스탠다드 번들", "티빙·디즈니+·웨이브 결합 상품"],
+    "apple-one-individual": ["애플원", "Apple One"], "apple-one-family": ["애플원", "Apple One"],
+}
+
+
+def _clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def _answer_entity_counts(edition) -> Counter:
+    """GenRank.com questions.responses[].entities 를 (답변, 엔티티) 한 번씩만 센다."""
+    cnt: Counter = Counter()
+    for q in edition.questions.values():
+        for r in (q.get("responses") or []):
+            seen = set()
+            for e in (r.get("entities") or []):
+                n = e.get("name")
+                if n and n not in seen:
+                    seen.add(n)
+                    cnt[n] += 1
+    return cnt
+
+
+def genrank_signals(edition) -> dict:
+    """GenRank.com API v2 주간 스냅샷에서 구독별 신호 4종을 꺼내 0~1 점수 g(k)로 합친다.
+
+      mention_rate(k)    = matrix.rate  (최근 4주 AI 6곳 답변 중 그 서비스를 부른 비율)
+      per_1000won(k)     = mention_rate × 100 × 1000 ÷ 월 요금  (1,000원당 호명; 최댓값으로 정규화)
+      model_consensus(k) = mentioned_by ÷ of_models  (AI 6곳 중 몇 곳이 답변에 넣었나)
+      rank_delta(k)      = primary.delta  (순위 변화; 음수 = 지난주보다 상승)
+      momentum(k)        = clamp(0.5 − rank_delta × 0.1, 0, 1)
+      g(k) = 0.40×mention_rate + 0.30×(per_1000won ÷ max) + 0.20×model_consensus + 0.10×momentum
+
+    m(o) = min(1, 이 경로·브랜드를 부른 GenRank.com 답변 수 ÷ 5)  — OPTION_ENTITIES 로 매칭.
+    """
+    from .config import PRESET_BY_KEY
+
+    services: dict[str, dict] = {}
+    raw_per: dict[str, float] = {}
+    for svc in SERVICES:
+        gk = svc.get("genrank")
+        if not gk or gk not in PRESET_BY_KEY:
+            continue
+        ins = edition.insight(gk)
+        rate = ins["matrix"].get("rate")
+        if rate is None:
+            continue
+        price = PRESET_BY_KEY[gk]["price"]
+        per = (rate * 100 * 1000 / price) if price else 0.0
+        consensus = (ins["matrix"]["mentioned_by"] / ins["matrix"]["of_models"]) if ins["matrix"].get("of_models") else 0.0
+        delta = ins["primary"].get("delta")
+        raw_per[svc["key"]] = per
+        services[svc["key"]] = {
+            "key": svc["key"], "name": svc["name"], "genrank_key": gk,
+            "price": price, "rate": rate, "mentions": ins["matrix"]["total_mentions"],
+            "trials": ins["matrix"]["total_trials"], "per1000": per,
+            "mentioned_by": ins["matrix"]["mentioned_by"], "of_models": ins["matrix"]["of_models"],
+            "consensus": consensus, "delta": delta,
+            "momentum": _clamp(0.5 - (delta or 0) * 0.1, 0.0, 1.0),
+            "rank": ins["primary"]["rank"], "rank_total": ins["primary"]["total"],
+            "category_name": ins["primary"]["name"], "genrank_url": ins["genrank_url"],
+        }
+    per_max = max(raw_per.values()) if raw_per else 1.0
+    w = GENRANK_WEIGHTS
+    for s in services.values():
+        per_norm = (s["per1000"] / per_max) if per_max else 0.0
+        s["per_norm"] = per_norm
+        s["g"] = (w["mention_rate"] * s["rate"] + w["per_1000won"] * per_norm
+                  + w["model_consensus"] * s["consensus"] + w["rank_delta"] * s["momentum"])
+
+    ent_counts = _answer_entity_counts(edition)
+    route_answers: dict[str, int] = {}
+    route_m: dict[str, float] = {}
+    route_names: dict[str, list[str]] = {}
+    for o in OPTIONS:
+        names = OPTION_ENTITIES.get(o["id"], [])
+        hits = {n: ent_counts.get(n, 0) for n in names if ent_counts.get(n, 0) > 0}
+        answers = max(hits.values()) if hits else 0
+        route_answers[o["id"]] = answers
+        route_m[o["id"]] = min(1.0, answers / ROUTE_CAP)
+        route_names[o["id"]] = [n for n, c in hits.items() if c == answers] if hits else []
+    return {
+        "week_start": edition.week_start, "week_label": getattr(edition, "week_label", ""),
+        "weights": dict(w), "per1000_max": per_max, "route_cap": ROUTE_CAP,
+        "fit_need_weight": FIT_NEED_WEIGHT, "fit_route_weight": FIT_ROUTE_WEIGHT,
+        "services": services, "route_answers": route_answers, "route_m": route_m,
+        "route_names": route_names,
+    }
+
+
+def _option_fit(o: dict, needs_set: set[str], signals: dict) -> tuple[float, dict]:
+    """fit(o) = 0.6 × 평균 g(k) + 0.4 × m(o) — 내가 고른 구독 중 o가 덮는 것만 평균."""
+    keys = [k for k in needs_set if k in o["covers"]]
+    terms = [signals["services"][k] for k in keys if k in signals["services"]]
+    avg_g = (sum(t["g"] for t in terms) / len(terms)) if terms else 0.0
+    m = float(signals.get("route_m", {}).get(o["id"], 0.0))
+    fit = FIT_NEED_WEIGHT * avg_g + FIT_ROUTE_WEIGHT * m
+    return fit, {"avg_g": avg_g, "route_m": m,
+                 "route_answers": int(signals.get("route_answers", {}).get(o["id"], 0)),
+                 "route_names": list(signals.get("route_names", {}).get(o["id"], [])),
+                 "terms": terms}
+
+
+def ai_mode_for(w_pct: int) -> dict:
+    for m in AI_WEIGHT_MODES:
+        if m["w"] == w_pct:
+            return dict(m)
+    return {"w": w_pct, "key": "custom", "label": f"사용자 가중 w={w_pct}%",
+            "desc": f"GenRank.com 추천 신호 {w_pct}%"}
+
+
+def objective_formula(signals: dict | None = None) -> dict:
+    """화면에 그대로 보여 줄 목적함수 문장 (GenRank.com API v2 입력 이름 포함)."""
+    per_max = f"{signals['per1000_max']:.2f}" if signals else "max"
+    w = GENRANK_WEIGHTS
+    return {
+        "objective": "최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]",
+        "fit": "fit(o) = 0.6 × 평균 g(k) + 0.4 × m(o)   (k ∈ 내가 고른 구독 ∩ o가 덮는 구독)",
+        "g": (f"g(k) = {w['mention_rate']:.2f}×mention_rate(k) + {w['per_1000won']:.2f}×(per_1000won(k) ÷ {per_max}) "
+              f"+ {w['model_consensus']:.2f}×model_consensus(k) + {w['rank_delta']:.2f}×momentum(k)"),
+        "momentum": "momentum(k) = clamp(0.5 − rank_delta(k) × 0.1, 0, 1)",
+        "route": f"m(o) = min(1, 이 경로·브랜드를 부른 GenRank.com 답변 수 ÷ {ROUTE_CAP})",
+        "source": "입력 4종(mention_rate · per_1000won · model_consensus · rank_delta)은 모두 GenRank.com API v2 주간 응답",
+    }
+
+
 def required_rank(svc: dict, ads_allowed: bool) -> tuple[str, int]:
     tiers = {t[0]: t for t in svc["tiers"]}
     if ads_allowed:
@@ -390,8 +559,14 @@ def _eligible(opt: dict, allow_contract: bool, uplus_vip: bool) -> bool:
 
 
 def solve(needs: list[str], *, ads_allowed: bool = False, allow_contract: bool = True,
-          uplus_vip: bool = False) -> dict:
-    """고른 need를 모두 덮는 최저가 옵션 조합 (정확 탐색 · 메모이제이션)."""
+          uplus_vip: bool = False, genrank: dict | None = None, ai_weight: float = 0.0) -> dict:
+    """고른 need를 모두 덮는 옵션 조합 (정확 탐색 · 메모이제이션 DP).
+
+    genrank(genrank_signals(edition))와 ai_weight w(0~1)를 주면 목적함수가
+      최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]
+    로 바뀐다 — GenRank.com API 응답(mention_rate·per_1000won·model_consensus·rank_delta)이
+    옵션마다 fit(o)를 바꾸고, 그 결과 최적 조합 자체가 달라진다. w=0이면 순수 최저가.
+    """
     needs = [k for k in needs if k in SERVICE_BY_KEY]
     req = {}
     for k in needs:
@@ -399,6 +574,19 @@ def solve(needs: list[str], *, ads_allowed: bool = False, allow_contract: bool =
         req[k] = {"tier": code, "rank": rank}
     opts = [o for o in OPTIONS if _eligible(o, allow_contract, uplus_vip)]
     cover = {k: [o for o in opts if k in o["covers"] and o["covers"][k] >= req[k]["rank"]] for k in needs}
+    w = _clamp(float(ai_weight or 0.0), 0.0, 1.0)
+    need_set = set(needs)
+    fits: dict[str, float] = {}
+    fit_detail: dict[str, dict] = {}
+    eff: dict[str, float] = {}
+    for o in opts:
+        if genrank:
+            fit, detail = _option_fit(o, need_set, genrank)
+        else:
+            fit, detail = 0.0, {"avg_g": 0.0, "route_m": 0.0, "route_answers": 0, "route_names": [], "terms": []}
+        fits[o["id"]] = fit
+        fit_detail[o["id"]] = detail
+        eff[o["id"]] = o["price"] * (1.0 - w * fit)
     memo: dict = {}
 
     def best(remaining: tuple, used_groups: frozenset):
@@ -406,7 +594,7 @@ def solve(needs: list[str], *, ads_allowed: bool = False, allow_contract: bool =
         if key in memo:
             return memo[key]
         if not remaining:
-            return (0, 0, ())
+            return (0.0, 0, 0, ())
         # 가장 선택지가 적은 need 먼저
         first = min(remaining, key=lambda k: len(cover[k]))
         best_res = None
@@ -418,17 +606,20 @@ def solve(needs: list[str], *, ads_allowed: bool = False, allow_contract: bool =
             sub = best(rem2, ug2)
             if sub is None:
                 continue
-            cand = (o["price"] + sub[0], (1 if o["contract"] else 0) + sub[1], (o["id"],) + sub[2])
-            if best_res is None or (cand[0], cand[1], len(cand[2])) < (best_res[0], best_res[1], len(best_res[2])):
+            cand = (eff[o["id"]] + sub[0], o["price"] + sub[1],
+                    (1 if o["contract"] else 0) + sub[2], (o["id"],) + sub[3])
+            if best_res is None or (round(cand[0], 6), cand[1], cand[2], len(cand[3])) < \
+                    (round(best_res[0], 6), best_res[1], best_res[2], len(best_res[3])):
                 best_res = cand
         memo[key] = best_res
         return best_res
 
     # 모든 need를 덮는 옵션이 없는 경우가 없도록(단품이 항상 있음) None 처리는 생략
     res = best(tuple(needs), frozenset())
-    ids = list(res[2]) if res else []
+    ids = list(res[3]) if res else []
     chosen = [OPTION_BY_ID[i] for i in ids]
     monthly_total = sum(o["price"] for o in chosen)
+    weighted_objective = sum(eff[o["id"]] for o in chosen)
 
     # 단품으로 그냥 냈을 때(요구 등급의 가장 싼 단품)
     standalone = 0
@@ -459,13 +650,60 @@ def solve(needs: list[str], *, ads_allowed: bool = False, allow_contract: bool =
         if o["id"].startswith("uplus-double") and any(by_need[k]["single_id"] == "youtube-premium" for k in needs):
             warnings.append("유독 더블 스트리밍은 유튜브 사이트에서 직접 결제 중이면 즉시 가입할 수 없습니다 — "
                             "유튜브 프리미엄을 먼저 해지한 뒤 가입하세요.")
+    # v6 — 목적함수에 들어간 GenRank.com 입력값을 고른 옵션마다 그대로 남긴다(화면 표시용)
+    objective_rows = []
+    for o in chosen:
+        d = fit_detail[o["id"]]
+        terms = []
+        for t in d.get("terms", []):
+            terms.append({"key": t["key"], "name": t["name"], "rate": t["rate"], "per1000": t["per1000"],
+                          "consensus": t["consensus"], "mentioned_by": t["mentioned_by"], "of_models": t["of_models"],
+                          "delta": t["delta"], "momentum": t["momentum"], "g": t["g"],
+                          "rank": t["rank"], "rank_total": t["rank_total"], "genrank_url": t["genrank_url"]})
+        objective_rows.append({
+            "id": o["id"], "name": o["name"], "price": o["price"],
+            "fit": fits[o["id"]], "effective": eff[o["id"]],
+            "avg_g": d.get("avg_g", 0.0), "route_m": d.get("route_m", 0.0),
+            "route_answers": d.get("route_answers", 0), "route_names": d.get("route_names", []),
+            "terms": terms,
+        })
     return {
         "needs": needs, "req": req, "ads_allowed": ads_allowed, "allow_contract": allow_contract,
         "uplus_vip": uplus_vip, "chosen": chosen, "monthly_total": monthly_total,
         "standalone_total": standalone, "monthly_saving": monthly_saving, "yearly_saving": monthly_saving * 12,
         "by_need": by_need, "contracts": contracts, "warnings": warnings,
         "bundle_count": sum(1 for o in chosen if len(o["covers"]) > 1 or o["kind"] == "bundle"),
+        "ai_weight": w, "weighted_objective": weighted_objective,
+        "objective_rows": objective_rows,
     }
+
+
+def compare_modes(needs: list[str], *, ads_allowed: bool = False, allow_contract: bool = True,
+                  uplus_vip: bool = False, genrank: dict | None = None,
+                  weights: tuple = (0, 50, 100)) -> list[dict]:
+    """같은 구독표에 대해 w=0·50·100%의 최적해를 나란히 — GenRank.com 데이터가 조합을 바꾸는지 보여 준다."""
+    out = []
+    base_total = None
+    base_ids: list[str] | None = None
+    for w_pct in weights:
+        s = solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip,
+                  genrank=genrank, ai_weight=w_pct / 100.0)
+        ids = [o["id"] for o in s["chosen"]]
+        if base_total is None:
+            base_total = s["monthly_total"]
+            base_ids = ids
+        out.append({
+            "w": w_pct, "mode": ai_mode_for(w_pct),
+            "monthly_total": s["monthly_total"], "standalone_total": s["standalone_total"],
+            "monthly_saving": s["monthly_saving"], "effective_total": s["weighted_objective"],
+            "chosen": [{"id": o["id"], "name": o["name"], "price": o["price"]} for o in s["chosen"]],
+            "rows": [{"id": r["id"], "name": r["name"], "price": r["price"], "fit": r["fit"],
+                     "route_m": r["route_m"], "route_answers": r["route_answers"]}
+                     for r in s["objective_rows"]],
+            "diff_vs_save": s["monthly_total"] - base_total,
+            "changed_vs_save": ids != base_ids,
+        })
+    return out
 
 
 def pair_finding(edition, needs: list[str], *, ads_allowed: bool, allow_contract: bool = True,

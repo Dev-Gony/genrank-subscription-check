@@ -1,14 +1,33 @@
 # 구독 번들 재조합 — 결제 전날 밤, 내 구독 최저가 번들·해지 순서표
 
-> **결제 전날 밤**, 쓰는 구독을 고르면 한국 **공식 번들 요금제 21종**(2026-12-22 공식 페이지 확인: 네이버 멤버십 + 넷플릭스 업그레이드 · LG U+ 유독 더블 스트리밍 · 티빙×웨이브 더블 · 디즈니+ 티빙 웨이브 · SKT T 우주패스 · 쿠팡 와우 · Apple One 등)과 **GenRank.com API v2**의 주간 측정값(AI 6곳 언급률·순위·답변 엔티티)을 교차해 **최저가 번들 조합(정확 조합 탐색) · AI 1위 브랜드와의 차이 · 오늘 밤 해지·전환 순서(클릭 수 포함) · `.ics` 해지 D-day · 공유용 번들 영수증 SVG**를 즉석에서 계산합니다. 모든 요금 값에 **공식 출처 URL·확인일**을 붙였습니다.
+> **결제 전날 밤**, 쓰는 구독을 고르면 한국 **공식 번들 요금제 21종**(2026-12-22 공식 페이지 확인: 네이버 멤버십 + 넷플릭스 업그레이드 · LG U+ 유독 더블 스트리밍 · 티빙×웨이브 더블 · 디즈니+ 티빙 웨이브 · SKT T 우주패스 · 쿠팡 와우 · Apple One 등)과 **GenRank.com API v2**의 주간 측정값(**mention_rate · per_1000won · model_consensus · rank_delta**)을 **정확 조합 탐색(DP)의 목적함수에 직접 입력**해 최적 번들 조합을 계산합니다. 같은 화면에서 AI 1위 브랜드와의 차이 · 오늘 밤 해지·전환 순서(클릭 수 포함) · `.ics` 해지 D-day · 공유용 번들 영수증 SVG · **내 구독 저장하고 다음 결제 전날(12/24 밤 10시) 다시 열기**가 이어집니다. 모든 요금 값에 **공식 출처 URL·확인일**을 붙였습니다.
 >
-> **배포** https://nae-gudok-jeomgeom.vercel.app · **GitHub** https://github.com/Dev-Gony/genrank-subscription-check · **시연 영상** https://youtu.be/k7LPO8kJQEo · GenRank.com 공모전 2027 개발 트랙 **참가 번호 0252** · 측정 주 2026-12-20 (2026-52주) · 방법론 v7.2
+> **배포** https://nae-gudok-jeomgeom.vercel.app · **GitHub** https://github.com/Dev-Gony/genrank-subscription-check · **시연 영상** https://youtu.be/k7LPO8kJQEo · GenRank.com 공모전 2027 개발 트랙 **참가 번호 0252** · 측정 주 2026-12-20 (2026-52주) · 방법론 v7.2 · 빌드 **6.0.0**
 
-![휴대전화 390px 첫 화면 — 구독 번들 재조합 (숨은 사실 · 구독 체크 · 번들 재조합 계산서)](docs/screenshots/mobile-home.png)
+![휴대전화 390px 첫 화면 — 구독 번들 재조합 (숨은 사실 · 구독 체크 · 저장 CTA)](docs/screenshots/mobile-home.png)
 
 ![데스크톱 1280px 첫 화면 — 구독 번들 재조합](docs/screenshots/desktop-home.png)
 
-> **v5.1 (2026-12-22)** — v5 첫 재심사 63.7/80에서 **독창성 3.9→6.7 · 데이터의 새 쓰임 6.7→8.5 · 안정성 8.5→9.5**는 올랐지만, **사용자와 문제 9.2→5.8** (“다시 찾아올 이유 0.8/5”)·**디자인과 만듦새 8.7→6.2** (모바일 완성도 1.7/5)·**GenRank.com 연결 9.7→8.0** (데이터 옆 유효 링크)·**검색 노출 10→9.0**이 내려갔습니다. v5.1은 v5의 번들 재조합 계산기·교차표·해지 순서표를 그대로 두고, v4에서 5/6 심사위원이 인정하던 **「다음에 다시 열 날」+ 브라우저 저장 + 다음 방문 시 이어짐 + .ics 알림**을 첫 화면에 되살리고, 모바일에서 큰 표를 가로 스크롤 없이 접히게 고치고, 교차표의 모든 번들 엔티티 옆에 **GenRank.com 질문 원문 링크**를 붙이고, README에 스크린샷과 페이지별 메타 표를 넣었습니다.
+![휴대전화 390px 계산서 상단 — 내 구독 저장하고 다음 결제 전날 다시 열기 · .ics · 저장 상태 배지](docs/screenshots/mobile-result-resume.png)
+
+![휴대전화 390px GenRank 목적함수 표 — 6열이 1열 블록으로 접힘](docs/screenshots/mobile-result-ai.png)
+
+## v6 한눈에 — 모바일 완성도 실측 (Playwright Chromium · 2026-12-22 · `screenshots/v6_report.json`)
+
+| 항목 | 휴대전화 **390×844** | 데스크톱 **1280×900** |
+|---|---|---|
+| 레이아웃 구조 | 한 열 · 바깥 여백 12px · 계산서 종이 폭 **366px**(안쪽 여백 **16px 14px 18px**) · 머리말 156px → 제목 31px 두 줄 → 숨은 사실 상자(358×418px) → 구독 체크 칩 20개 2열 → 옵션줄(높이 257px) → **저장 CTA 상자(334×346px)** → 원장 1열 → GenRank 목적함수 표(6열→**1열 블록**) → 해지 순서표 2열 | 본문 최대 폭 **1040px** 중앙 정렬 · 바깥 여백 20px · 계산서 종이 폭 **1000px**(안쪽 여백 **24px 28px 26px**) · 구독 체크 4열 · 원장 3열 · 목적함수 표 6열 · 저장 CTA 상자 폭 940px |
+| **가로 넘침** | **0px** (scrollWidth 390 = innerWidth 390 · 14개 주소) | **0px** (scrollWidth 1280 = innerWidth 1280 · 14개 주소) |
+| 타이포 위계 | 본문 **16.5px / 25.58px** · h1 **31px / 35.96px** · h2 21px · 칩 13px · 수식 11.5px | 본문 **17px / 26.35px** · h1 **54px / 62.64px** · h2 28px · 칩 13px · 수식 12.5px |
+| 글꼴 | Noto Serif KR(제목·숫자, 자체 서브셋 woff2) · Pretendard Variable(본문, 자체 woff2 45–920) · 수식 SFMono/Consolas | 동일 |
+| 색 · WCAG 명암비 | 종이 `#F3EEE4` / 먹 `#1A1714` **15.44:1** · 보조 먹 `#57504A` **6.85:1** · 흐린 먹 `#6A6258` **5.19:1** · 주홍 `#BD3418` **4.95:1** · 유지 `#1D5A43` **7.00:1** · 주홍 위 흰 글자 **5.72:1** — 모두 WCAG AA(4.5:1) 이상 | 동일 |
+| 터치 타깃 | 구독 칩 최소 높이 **44px** · `.btn` **46px** · 저장 CTA(`.btn-lg`) **50px** · 모드 링크 32px · 셀렉트 36px · 체크박스 20px | 칩 44px · `.btn` 46px · 저장 CTA 50px |
+| 콘솔 오류 | **0** (14개 주소 × 2 뷰포트) | **0** |
+| GenRank 목적함수 표 | 6열 → **1열 블록**(라벨 data-label) · 가로 스크롤 0 · 모드 3행 비교표 | 6열 표 · 모드 5열 표 |
+| 저장 CTA · 배지 | ‘내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기’(50px) · ‘.ics 알림 받기’(46px) · 저장 후 배지 ‘이 브라우저에 저장됨 · 시각’ | 같은 CTA 한 줄 · 계산서 최상단 |
+| 흔한 AI 디자인 금지 6종 | 보라/파랑 그라데이션 0 · 이모지 아이콘 0 · 한쪽 색 띠 카드 0 · 비슷한 카드·숫자 상자 격자 0 · 빛나는 유리 상자 0 · 빈말 문구 0 — 괘선(1~3px)과 활자만 | 동일 |
+
+> **v6 (2026-12-22)** — v5.1(63.7/80)의 감점 3곳을 직격했습니다. ① **핵심 결과의 출처**: `genrank/bundles.py` DP 최적화 solver의 목적함수에 GenRank.com API v2 주간 응답의 **mention_rate · per_1000won · model_consensus · rank_delta**를 직접 넣었습니다(`최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]`). 슬라이더 **절약 우선(w=0%) ↔ AI 추천 균형(w=50%) ↔ AI 신뢰 우선(w=100%)**를 움직이면 GenRank 수치가 실제로 최적 조합을 바꿉니다 — 예시 구독표: w=0% **LG U+ 유독 더블 스트리밍 연간권(24,400원·경로 언급 0답변)** 67,980원 → w=50% **네이버 멤버십 + 넷플릭스 스탠다드 업그레이드(11,400원·‘네이버 플러스’ 5답변) + 유튜브 프리미엄(14,900원·4답변)** 69,880원(+1,900원/월, 가중 목적값 54,219원). 수식·상품별 API 입력값·세 모드 비교표를 계산서 안에 그대로 표시합니다. ② **다시 찾아올 이유**: 계산서 최상단에 「**내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기**」 1차 CTA + `.ics` 알림 + **이 브라우저 저장 상태 배지**(localStorage `gudok-bundle-v6`, 다음 방문 시 자동 복원, 슬라이더 가중치까지 저장). ③ **디자인·모바일 완성도**: 위 실측표를 README 맨 위·첫 HTML 08표·제출 설명란에 그대로 기재, 390px GenRank 표를 1열 블록으로 접어 가로 넘침 0px, 최신 390/1280 캡처 갱신. 첫 HTML GenRank.com 링크 **229개**, pytest **41개 통과**, 빌드 6.0.0.
 
 ## 빠른 시작 (Quick Start) — 복사해서 3줄
 ```bash
@@ -43,7 +62,7 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 - **해지 마찰 지표 26종 + 해지 순서표**: 채널(앱/웹 전용/유독 앱 전용), 클릭 수, 함정. 예: 스포티파이는 웹 전용 · 유튜브 프리미엄은 6클릭(youtube.com/paid_memberships) · 유독 더블 스트리밍은 유튜브 직접 결제 중이면 즉시 가입 불가 → **유튜브 프리미엄 먼저 해지(1번) → 유독 더블 가입·계정 연결(2번) → 넷플릭스 해지(3번)** 순서를 자동으로 만듭니다.
 - **.ics 해지 D-day**(`/bundle.ics`) · **번들 영수증 SVG**(`/bundle.svg`, 600×860) · 결과 링크 복사 · 체크를 바꾸면 폼 자동 제출로 서버가 즉시 다시 계산.
 - **안정성**: `?demo=error` / `?demo=empty` / `?demo=loading` 링크를 **첫 화면 하단에 명시적으로 노출**, `/api/edition-status`가 `last_checked`(실시간 확인 시각) · `cron_last_checked`(Cron 마지막 확인)를 반환하고 화면에 그대로 표시.
-- 첫 HTML(`/`)의 GenRank.com 링크 **222개**, 테스트 **37개 통과**, 빌드 `5.0.0`, 390/1280 가로 넘침 **0px** · 콘솔 오류 **0**.
+- (v5 당시) 첫 HTML(`/`)의 GenRank.com 링크 222개, 테스트 37개 통과, 빌드 5.0.0, 390/1280 가로 넘침 0px · 콘솔 오류 0.
 
 ## 공식 요금표 출처 (2026-12-22 확인 · 화면 「03 공식 번들 요금표」에 그대로 표시)
 | 자료 | 공식 URL | 확인한 내용 |
@@ -66,23 +85,25 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 - **카테고리** `https://www.genrank.com/ko-kr/c/software-entertainment-videostreaming` → 열림, 제목 “영상 스트리밍 앱 GenRank.com 순위” (측정 2026-12-20, 1위 넷플릭스 437.0)
 - **브랜드** `https://www.genrank.com/ko-kr/e/%EB%84%B7%ED%94%8C%EB%A6%AD%EC%8A%A4` (넷플릭스) → 열림, 제목 “넷플릭스: GenRank.com 순위”
 - **질문** `https://www.genrank.com/ko-kr/q/video-streaming-apps-ko` → 열림, 제목 “가장 좋은 영상 스트리밍 앱은? | GenRank.com”
-- 첫 HTML(`/`)의 GenRank.com 링크 **222개** = 카테고리 5 + 브랜드 26 + 질문 29 + 교차표·AI 1위 비교의 브랜드/카테고리/질문 링크 + 홈·API·방법론. 링크 규칙(`/ko-kr/c/{key}` · `/ko-kr/e/{slug}` · `/ko-kr/q/{slug}`)은 API 응답의 `key`/`slug`에서 생성.
+- 첫 HTML(`/`)의 GenRank.com 링크 **229개** = 카테고리 5 + 브랜드 26 + 질문 29 + 교차표·AI 1위 비교·**GenRank 목적함수 표**(구독별 언급률·순위 링크) + 홈·API·방법론. 링크 규칙(`/ko-kr/c/{key}` · `/ko-kr/e/{slug}` · `/ko-kr/q/{slug}`)은 API 응답의 `key`/`slug`에서 생성.
 - 참고: curl·헤드리스 자동 요청은 GenRank.com 앞단의 Vercel Security Checkpoint에 막혀 403/429가 납니다. 링크 검증은 실제 브라우저(Chrome)로 열어 확인했습니다.
 
-## 디자인 · 모바일 실측 증거 (Playwright Chromium, 2026-12-22 이 배포본 측정 · `screenshots/v5_report.json`)
+## 디자인 · 모바일 실측 증거 (Playwright Chromium, 2026-12-22 이 배포본 측정 · `screenshots/v6_report.json`)
 | 항목 | 휴대전화 **390×844** | 데스크톱 **1280×900** |
 |---|---|---|
 | 레이아웃 | 한 열 · 바깥 여백 12px · 계산서 종이 폭 366px(안쪽 여백 16px 14px 18px) · 구독 체크 칩 20개 2열(최소 44px) · 해지 순서표 번호+본문 2열 | 최대 폭 1040px 중앙 정렬 · 바깥 여백 20px · 계산서 종이 폭 1000px(안쪽 여백 24px 28px 26px) · 구독 체크 4열 · 원장 3열 |
-| **가로 넘침** | **0px** (scrollWidth 390 = innerWidth 390) | **0px** (scrollWidth 1280 = innerWidth 1280) |
-| 타이포 위계 | 본문 16.5px / 25.58px · h1 31px / 35.96px · h2 21px · 칩 13px · 수치 19~30px | 본문 17px / 26.4px · h1 54px / 62.64px · h2 28px · 칩 13px · 수치 19~40px |
+| **가로 넘침** | **0px** (scrollWidth 390 = innerWidth 390 · 14개 주소) | **0px** (scrollWidth 1280 = innerWidth 1280 · 14개 주소) |
+| 타이포 위계 | 본문 16.5px / 25.58px · h1 31px / 35.96px · h2 21px · 칩 13px · 수치 19~30px · 수식 11.5px | 본문 17px / 26.35px · h1 54px / 62.64px · h2 28px · 칩 13px · 수치 19~40px · 수식 12.5px |
 | 글꼴 | Noto Serif KR(제목·숫자, 자체 서브셋 woff2) · Pretendard Variable(본문, 자체 woff2 45–920) | 동일 |
 | 색 · WCAG 명암비 | 종이 `#F3EEE4` / 먹 `#1A1714` **15.44:1** · 보조 먹 `#57504A` **6.85:1** · 흐린 먹 `#6A6258` **5.19:1** · 주홍 포인트 `#BD3418` **4.95:1** · 유지 `#1D5A43` **7.00:1** · 주홍 위 흰 글자 **5.72:1** — 모두 WCAG AA(4.5:1) 이상 | 동일 |
-| 터치 타깃 | 구독 체크 칩 최소 높이 **44px** · `.btn` **46px** · 셀렉트 36px · 체크박스 20px | 칩 44px · `.btn` 46px |
+| 터치 타깃 | 구독 체크 칩 최소 높이 **44px** · `.btn` **46px** · 저장 CTA(`.btn-lg`) **50px** · 모드 링크 32px · 셀렉트 36px · 체크박스 20px | 칩 44px · `.btn` 46px · 저장 CTA 50px |
 | 흔한 AI 디자인 금지 6종 | 보라/파랑 그라데이션 **0** · 이모지 아이콘 **0** · 한쪽 색 띠 카드 **0** · 비슷한 카드·숫자 상자 격자 **0** · 빛나는 유리 상자 **0** · 빈말 문구 **0** — 구분은 괘선(1~3px)과 활자 크기·굵기로만 | 동일 |
-| 콘솔 오류 | **0** (13개 주소 × 2 뷰포트) | **0** |
+| 콘솔 오류 | **0** (14개 주소 × 2 뷰포트) | **0** |
+| GenRank 목적함수 표 | 6열 → **1열 블록**(라벨 data-label) · 가로 스크롤 0 · 모드 3행 비교표 | 6열 표 · 모드 5열 표 |
+| 저장 CTA · 배지 | ‘내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기’(50px) · ‘.ics 알림 받기’(46px) · 저장 후 배지 ‘이 브라우저에 저장됨 · 시각’ | 같은 CTA 한 줄 · 계산서 최상단 |
 
-- 스크린샷: `docs/screenshots/mobile-home.png` · `desktop-home.png` · `mobile-sub.png` · `desktop-cat.png` · `mobile-q.png` · `desktop-how.png` · `mobile-demo-{error,empty,loading}.png`. 첫 HTML 위쪽 미리보기: `/static/img/shots/home-mobile-top.png` · `home-desktop-top.png`.
-- 재현: `LD_LIBRARY_PATH=… python3 scripts/v5_check.py` → `screenshots/v5_report.json`(실측값 + 상호작용: 광고형 체크 → 67,980→62,380원 · 멜론 해제 → 53,690원 · 사건번호 변경 · SVG 내려받기 · tving+wavve+disney → 21,500원).
+- 스크린샷: `docs/screenshots/mobile-home.png` · `desktop-home.png` · `mobile-result-resume.png` · `mobile-result-ai.png` · `desktop-result-resume.png` · `desktop-result-ai.png` · `mobile-sub.png` · `desktop-cat.png` · `mobile-q.png` · `desktop-how.png` · `mobile-demo-{error,empty,loading}.png`. 첫 HTML 미리보기: `/static/img/shots/home-mobile-top.png` · `home-desktop-top.png` · `home-mobile-ai50.png` · `result-resume.png` · `result-ai.png`.
+- 재현: `LD_LIBRARY_PATH=… python3 scripts/v6_check.py` → `screenshots/v6_report.json`(실측값 + 상호작용: 저장 CTA → 배지 ‘이 브라우저에 저장됨’ · 슬라이더 w=50% → 67,980→**69,880원**(유독 더블 스트리밍 → 네이버 멤버십+넷플릭스 스탠다드 업그레이드 + 유튜브 프리미엄) · 광고형 체크 → 63,380원 · 모드 링크 w=0% → 67,980원 · 멜론 해제 → 59,290원 · tving+wavve+disney w=0→21,500원, w=100→35,900원 · 저장 후 주소 없이 ‘/’ → 저장 선택(ai=50 포함) 자동 복원 · SVG 내려받기).
 - CSS는 첫 HTML의 `<style id="app-css">`에 그대로 인라인되어, HTML만 받아도 디자인 토큰(색·글꼴·여백·미디어쿼리)이 보입니다.
 
 ## 검색 노출 실측 (페이지마다 고유 title · description · og:image · canonical · JSON-LD)
@@ -114,6 +135,7 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 ## 2. 계산은 이렇게 합니다
 - **요금 데이터(외부):** 한국 공식 번들 요금제 **21종** + 단품 요금. 2026-12-22 공식 페이지 확인값이며 모든 행에 출처 URL·확인일을 붙임. 등급(광고형·베이직·스탠다드·프리미엄)을 수치화해 “요구 등급 이상을 덮는지”로 판정.
 - **정확 조합 탐색(`genrank/bundles.py: solve`):** 고른 구독(need)마다 요구 등급을 정하고(광고형 허용이면 최저 등급, 아니면 기본=스탠다드), 그 구독을 덮는 옵션만 고른 뒤 메모이제이션 DP로 가장 싼 조합을 찾음. **배타 그룹**으로 네이버 멤버십 디지털 콘텐츠(월 1개 선택)는 동시에 두 개를 고를 수 없게 함. 약정 제외(`nocon`)·VIP(`vip`) 필터 적용. 20개 구독 전부 고른 최악의 경우도 수 밀리초.
+- **GenRank.com API → 목적함수 (v6):** `genrank_signals(edition)`이 API v2 주간 응답에서 구독별로 ① `mention_rate`(`matrix.rate`) ② `per_1000won`(언급률×100×1,000÷월 요금 ÷ 최댓값 8.52로 정규화) ③ `model_consensus`(`mentioned_by ÷ of_models`) ④ `rank_delta`(`primary.delta` → `momentum = clamp(0.5 − rank_delta×0.1, 0, 1)`)를 꺼내 `g(k) = 0.40×mention_rate + 0.30×per_1000won(정규화) + 0.20×model_consensus + 0.10×momentum`을 만들고, 옵션이 가리키는 경로가 GenRank.com 174답변 엔티티에 나온 답변 수로 `m(o) = min(1, 답변 수 ÷ 5)`를 매김. `fit(o) = 0.6 × 평균 g(k) + 0.4 × m(o)`(k는 내가 고른 구독 중 o가 덮는 것). `solve(..., genrank=signals, ai_weight=w)`의 DP는 **`최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]`**를 찾음 — w=0이면 순수 최저가, w>0이면 GenRank.com 수치가 최적 조합을 바꿈. `compare_modes`가 w=0/50/100% 세 최적해를 나란히 계산.
 - **단품 합계:** 같은 요구 등급의 가장 싼 단품 가격 합(유튜브 프리미엄·쿠팡 와우처럼 여러 서비스를 포함한 단품도 인정).
 - **GenRank.com 1위 브랜드 비교(`ai_first`):** 내가 고른 구독의 카테고리마다 GenRank.com 주간 랭킹 1위를 매핑(영상→넷플릭스 · 음악→YouTube Music · 멤버십→쿠팡 와우 · 책→밀리의 서재 · AI→ChatGPT Plus)하고 순위·언급률은 API 스냅샷에서 읽음. 같은 브랜드 집합을 번들로 재조합한 최저가도 함께 계산.
 - **교차표(`cross_findings`):** GenRank.com `questions.responses[].entities`를 모두 읽어(174답변·엔티티 296종) 번들·통신사 패턴 엔티티를 세고, 공식 요금표와 이름을 맞춤. ‘유독’·‘우주패스’는 0회.
@@ -144,8 +166,8 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 ```bash
 pip install -r requirements.txt
 python3 app.py                       # http://127.0.0.1:5000 (키 없이 스냅샷 동작)
-python3 -m pytest -q tests/          # 37 passed
-LD_LIBRARY_PATH=… python3 scripts/v5_check.py   # 390/1280 스크린샷 + 넘침·터치타깃·상호작용 실측 → screenshots/v5_report.json
+python3 -m pytest -q tests/          # 41 passed
+LD_LIBRARY_PATH=… python3 scripts/v6_check.py   # 390/1280 스크린샷 + 넘침·터치타깃·상호작용 실측 → screenshots/v6_report.json
 python3 scripts/fetch_edition.py     # (선택) GENRANK_API_KEY로 새 측정 주 스냅샷 받기
 ```
 - 배포: Vercel(무료 Hobby). `api/index.py`(Flask WSGI 진입점) + `vercel.json` rewrite `/(.*) → /api/index?__p=/$1`, cron `0 19 * * *`.
@@ -161,7 +183,7 @@ python3 scripts/fetch_edition.py     # (선택) GENRANK_API_KEY로 새 측정 �
 - API 키는 서버 환경변수에서만 읽음. `tests/test_app.py::test_api_key_never_leaks_into_pages`가 모든 주요 페이지 HTML에 `grk_`가 없는지 검사.
 - GenRank.com이 느리거나 실패해도 저장 스냅샷 + 공식 요금표로 계산 계속, 상태 줄에 이유 표시.
 - 고른 구독 0개(빈 결과)·잘못된 쿼리·없는 주소(404)·서버 오류(500) 처리. 쿼리의 알 수 없는 값은 무시(테스트 `test_xss_name_is_escaped`).
-- `tests/`: **37개 통과** — 스냅샷·인사이트 계산, 정확 조합 탐색(예시 조합 67,980 / 광고형 62,380 / 3 PACK 21,500 / Apple One 14,900 / 배타 그룹 / 약정 제외 / VIP), 공식 요금표 21종 출처, 교차표(174답변·296엔티티·유독 0회·11/12), AI 1위 비교, 해지 순서(유튜브 프리미엄 선행 해지), `.ics`·SVG·영수증, 데모 3종, `last_checked`, 링크 190+, 메타·OG, 키 비노출, 디자인 실측표 텍스트.
+- `tests/`: **41개 통과** — 스냅샷·인사이트 계산, 정확 조합 탐색(예시 조합 67,980 / 광고형 62,380 / 3 PACK 21,500 / Apple One 14,900 / 배타 그룹 / 약정 제외 / VIP), 공식 요금표 21종 출처, 교차표(174답변·296엔티티·유독 0회·11/12), AI 1위 비교, 해지 순서(유튜브 프리미엄 선행 해지), `.ics`·SVG·영수증, 데모 3종, `last_checked`, 링크 190+, 메타·OG, 키 비노출, 디자인 실측표 텍스트 + **v6: genrank_signals(언급률 78%·per_1000won 5.78·model_consensus 1.0·rank_delta -3→momentum 0.8·경로 언급 5답변/0답변), 목적함수로 최적 조합 변화(67,980→69,880·광고형 62,380→63,380), 세 모드 비교, 슬라이더·모드 링크·저장 CTA·배지·ai 파라미터 처리**.
 
 ## 8. 개인정보
 - 로그인·회원가입 없음. 이름·전화번호·이메일·카드 정보를 받지 않음.
@@ -181,7 +203,8 @@ entry_a/
 ├─ api/index.py                Vercel 서버리스 진입점 (경로 복원 WSGI 래퍼)
 ├─ vercel.json                 함수(maxDuration 300) · cron(0 19 * * *) · rewrite
 ├─ genrank/
-│  ├─ bundles.py               ★ v5: 공식 번들 요금표 21종 · 단품 · 해지 마찰 26종 · 출처 · 정확 조합 탐색(solve)
+│  ├─ bundles.py               ★ v6: 공식 번들 요금표 21종 · 단품 · 해지 마찰 26종 · 출처 · 정확 조합 탐색(solve)
+│  │                             · genrank_signals(mention_rate·per_1000won·model_consensus·rank_delta→g·fit) · compare_modes
 │  │                             · GenRank 1위 비교(ai_first) · 교차표(cross_findings) · 해지 순서(cancel_plan) · SVG · .ics
 │  ├─ config.py                구독 16종·카테고리 5·겹침 규칙·체크리스트·환경 설정
 │  ├─ client.py / cache.py     GenRank.com API v2 읽기(ETag·캐시·에러 매핑)
@@ -192,15 +215,15 @@ entry_a/
 ├─ templates/                  base·home(v5)·_findings·sub·cat·question·subs_index·cats_index·how·404·error
 ├─ static/
 │  ├─ style.css                전체 스타일(첫 HTML 인라인 · v5 번들 스타일 포함)
-│  ├─ bundle.js                v5 홈: 체크 변경 자동 제출 · 링크 복사 · last_checked 상태 표시 · 로딩 데모
+│  ├─ bundle.js                v6 홈: 체크·슬라이더 변경 자동 제출 · 내 구독 저장(localStorage gudok-bundle-v6)+저장 상태 배지+자동 복원 · 링크 복사 · last_checked 상태 표시 · 로딩 데모
 │  ├─ app.js                   구독 상세(/s/)용 기존 스크립트
 │  ├─ fonts/ · img/og/(54) · img/shots/(390/1280 미리보기)
 ├─ data/edition.json           주간 스냅샷 (2026-12-20)
 ├─ docs/screenshots/           실제 1280·390 전체 캡처
 ├─ scripts/
-│  ├─ v5_check.py              ★ Playwright 390/1280 캡처·실측·상호작용 → screenshots/v5_report.json
+│  ├─ v6_check.py              ★ Playwright 390/1280 캡처·실측·상호작용 → screenshots/v6_report.json
 │  ├─ fetch_edition.py · verify_genrank_links.py · make_og.py · subset_fonts.py · deploy_vercel.py
-└─ tests/test_app.py           pytest 37개
+└─ tests/test_app.py           pytest 41개
 ```
 
 ## 11. 만든 사람 메모

@@ -141,7 +141,11 @@ def test_home_ssr_content(client):
                    "공식 번들 요금표 21종", "해지 마찰 지표", "교차표", "AI가 한 번도 부르지 않은 공식 최저가 경로",
                    "측정 주 2026-12-20", "출처: GenRank.com", "demo=error", "demo=empty", "demo=loading",
                    "last_checked", "verdict-no", "verdict-card", "bundle-form", "cancel-order",
-                   "다음에 다시 열 날", "이 브라우저에 저장", "지금 선택 저장", "save-plan"]:
+                   "다음에 다시 열 날", "이 브라우저에 저장", "내 구독 저장하고", "save-plan",
+                   "save-and-return", "saved-badge", "ics-top-link", "resume-bar",
+                   "ai-optimizer", "objective-formula", "objective-table", "mode-table", "ai-slider",
+                   "mention_rate", "per_1000won", "model_consensus", "rank_delta", "fit(o)",
+                   "최적 번들 조합은"]:
         assert needle in html, needle
     assert '<meta name="description"' in html
     assert 'rel="canonical"' in html
@@ -552,3 +556,95 @@ def test_edition_status_has_last_checked(client):
     assert d["last_checked"] and d["snapshot_generated_at"]
     assert "cron_endpoint" in d["weekly_refresh"]
     assert d["weekly_refresh"]["cron_endpoint"] == "/api/cron/weekly-edition"
+
+
+# ---------------------------------------------------------------- v6: GenRank API를 목적함수에 직접 입력
+def test_genrank_signals_from_api_snapshot(edition):
+    from genrank import bundles as B
+    sig = B.genrank_signals(edition)
+    assert sig["week_start"] == "2026-12-20"
+    assert round(sig["per1000_max"], 2) == 8.52  # 쿠팡플레이 1,000원당 호명
+    nf = sig["services"]["netflix"]
+    assert round(nf["rate"], 3) == round(131 / 168, 3)
+    assert round(nf["per1000"], 2) == 5.78 and nf["consensus"] == 1.0 and nf["delta"] == 0
+    assert round(nf["g"], 3) == round(0.40 * nf["rate"] + 0.30 * (nf["per1000"] / sig["per1000_max"])
+                                          + 0.20 * nf["consensus"] + 0.10 * nf["momentum"], 3)
+    # 순위 변화(rank_delta): 유튜브 프리미엄 ▼3 → momentum 0.8, ChatGPT Plus — → 0.5
+    yp = sig["services"]["youtube-premium"]
+    assert yp["delta"] == -3 and round(yp["momentum"], 2) == 0.8
+    assert round(sig["services"]["chatgpt-plus"]["momentum"], 2) == 0.5
+    # 경로 언급 m(o): GenRank.com 174답변 엔티티에서 ‘네이버 플러스’ 5답변, ‘유독’ 0답변
+    assert sig["route_answers"]["naver-netflix-std"] == 5 and sig["route_m"]["naver-netflix-std"] == 1.0
+    assert sig["route_answers"]["uplus-double-std"] == 0 and sig["route_m"]["uplus-double-std"] == 0.0
+    assert sig["route_answers"]["youtube-premium"] == 4 and round(sig["route_m"]["youtube-premium"], 2) == 0.8
+    assert sig["route_answers"]["tving-wavve-double-std"] == 2
+
+
+def test_solver_objective_uses_genrank_api_numbers(edition):
+    from genrank import bundles as B
+    sig = B.genrank_signals(edition)
+    seed = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
+    # w=0 — 순수 최저가(기존 동작 그대로)
+    s0 = B.solve(seed, genrank=sig, ai_weight=0.0)
+    assert s0["monthly_total"] == 67980 and [o["id"] for o in s0["chosen"]][-1] == "uplus-double-std"
+    assert s0["weighted_objective"] == 67980.0
+    # w=0.5 — GenRank API 수치가 목적함수에 들어가 최적 조합이 바뀐다
+    s5 = B.solve(seed, genrank=sig, ai_weight=0.5)
+    ids5 = [o["id"] for o in s5["chosen"]]
+    assert s5["monthly_total"] == 69880
+    assert "naver-netflix-std" in ids5 and "youtube-premium" in ids5 and "uplus-double-std" not in ids5
+    assert s5["weighted_objective"] < s0["weighted_objective"]
+    # 고른 상품마다 fit·가중 목적값·API 4종 근거가 남는다
+    row = next(r for r in s5["objective_rows"] if r["id"] == "naver-netflix-std")
+    assert round(row["fit"], 3) == round(0.6 * sig["services"]["netflix"]["g"] + 0.4 * 1.0, 3)
+    assert round(row["effective"], 1) == round(11400 * (1 - 0.5 * row["fit"]), 1)
+    assert row["terms"][0]["rate"] == sig["services"]["netflix"]["rate"]
+    assert round(row["terms"][0]["per1000"], 2) == 5.78
+    # 광고형 허용 시에도 조합이 바뀐다: 62,380(유독Pick) → 63,380(유튜브 프리미엄)
+    ad0 = B.solve(seed, ads_allowed=True, genrank=sig, ai_weight=0.0)
+    ad5 = B.solve(seed, ads_allowed=True, genrank=sig, ai_weight=0.5)
+    assert ad0["monthly_total"] == 62380 and ad5["monthly_total"] == 63380
+    ids_ad5 = {o["id"] for o in ad5["chosen"]}
+    assert "youtube-premium" in ids_ad5 and "uplus-youtube-pick" not in ids_ad5
+    # 세 모드 비교
+    modes = B.compare_modes(seed, genrank=sig)
+    assert [m["w"] for m in modes] == [0, 50, 100]
+    assert modes[0]["changed_vs_save"] is False and modes[1]["changed_vs_save"] is True
+    assert modes[1]["diff_vs_save"] == 1900 and modes[1]["rows"]
+    # 빈 구독표
+    assert B.compare_modes([], genrank=sig)[0]["monthly_total"] == 0
+
+
+def test_home_weighted_mode_changes_optimal_bundle(client):
+    seed_q = "go=1&need=netflix&need=youtube-premium&need=melon&need=coupang-wow&need=chatgpt-plus"
+    html0 = client.get("/?" + seed_q + "&ai=0").get_data(as_text=True)
+    html5 = client.get("/?" + seed_q + "&ai=50").get_data(as_text=True)
+    assert "LG U+ 유독 더블 스트리밍 연간권 · 넷플릭스 스탠다드" in html0
+    assert "절약 우선 (w=0%)" in html0
+    assert "네이버 멤버십 + 넷플릭스 스탠다드 업그레이드" in html5
+    assert "유튜브 프리미엄 (YouTube Music 포함)" in html5
+    assert "AI 추천 균형" in html5 and "가중 목적값은" in html5 and "67,980원" in html5 and "69,880원" in html5
+    assert "GenRank.com 데이터가 조합을 바꿉니다" in html0 and "GenRank.com 데이터가 조합을 바꿉니다" in html5
+    assert "mention_rate" in html5 and "per_1000won" in html5 and "model_consensus" in html5 and "rank_delta" in html5
+    assert "5답변 ‘네이버 플러스’ → m=1.00" in html5
+    assert "0답변 → m=0.00" in html5  # ChatGPT Plus / 유독 경로
+    assert "mode-link" in html5 and "ai=100" in html5 and "ai=50" in html5
+    # 잘못된 ai 값도 안전하게 처리
+    assert client.get("/?" + seed_q + "&ai=999").status_code == 200
+    assert client.get("/?" + seed_q + "&ai=abc").status_code == 200
+
+
+def test_home_resume_cta_and_badge(client):
+    html = client.get("/?go=1&need=netflix&need=youtube-premium&day=25").get_data(as_text=True)
+    resume = html.split('id="resume-bar"')[1].split('id="result-title"')[0]
+    assert "save-and-return" in resume and "ics-top-link" in resume and "saved-badge" in resume
+    assert "내 구독 저장하고" in resume and "12월 24일" in resume and "밤 10시" in resume
+    assert "localStorage" in resume
+    assert 'href="/bundle.ics?need=netflix&amp;need=youtube-premium&amp;day=25"' in resume
+    # 첫 화면(히어로)의 저장 버튼도 같은 문구
+    hero = html.split('id="next-return"')[1].split('id="bundle-form"')[0]
+    assert "save-plan" in hero and "내 구독 저장하고" in hero
+    # ics에 ai 가중치도 전달된다
+    html5 = client.get("/?go=1&need=netflix&need=youtube-premium&ai=50").get_data(as_text=True)
+    assert "ai=50" in html5.split('id="ics-link"')[1].split(">")[0]
+

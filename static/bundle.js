@@ -1,11 +1,27 @@
 /* 구독 번들 재조합 — 브라우저 동작(최소).
-   계산·화면은 전부 서버가 첫 HTML로 그린다(SSR). 여기서는 체크를 바꾸면 폼을 바로 제출해
-   서버가 다시 계산한 결과를 받는 것, GenRank.com 연결 상태(last_checked), 링크 복사만 맡는다. */
+   계산·화면은 전부 서버가 첫 HTML로 그린다(SSR). 여기서는 ① 체크·슬라이더를 바꾸면 폼을 바로 제출해
+   서버가 다시 계산한 결과를 받는 것, ② 「내 구독 저장하고 다음 결제 전날 다시 열기」(localStorage
+   gudok-bundle-v6 + 저장 상태 배지 + 다음 방문 자동 복원), ③ GenRank.com 연결 상태(last_checked),
+   링크 복사만 맡는다. */
 (function () {
   "use strict";
 
-  // ---------------------------------------------------------------- 폼: 체크를 바꾸면 바로 다시 계산
+  // ---------------------------------------------------------------- 폼: 체크·슬라이더를 바꾸면 바로 다시 계산
   var form = document.getElementById("bundle-form");
+  var aiSlider = document.getElementById("ai-slider");
+  var aiOut = document.getElementById("ai-slider-out");
+  function aiLabel(v) {
+    v = Number(v) || 0;
+    if (v === 0) return "절약 우선";
+    if (v === 50) return "AI 추천 균형";
+    if (v === 100) return "AI 신뢰 우선";
+    return "사용자 가중";
+  }
+  if (aiSlider && aiOut) {
+    aiSlider.addEventListener("input", function () {
+      aiOut.textContent = aiSlider.value + "% · " + aiLabel(aiSlider.value);
+    });
+  }
   if (form) {
     var timer = null;
     var submitSoon = function () {
@@ -18,15 +34,40 @@
     Array.prototype.forEach.call(form.querySelectorAll('input[type="checkbox"], select'), function (el) {
       el.addEventListener("change", submitSoon);
     });
+    if (aiSlider) aiSlider.addEventListener("change", submitSoon);
     form.addEventListener("submit", function () { if (timer) clearTimeout(timer); });
   }
 
   // ---------------------------------------------------------------- 내 선택 저장 · 다음에 다시 열면 그대로 이어짐
   var statusEl = document.getElementById("sim-status");
-  var SAVE_KEY = "gudok-bundle-v5";
+  var SAVE_KEY = "gudok-bundle-v6";
+  var LEGACY_KEY = "gudok-bundle-v5";
   var saveStatus = document.getElementById("save-status");
+  var savedBadge = document.getElementById("saved-badge");
   function readSaved() {
-    try { var raw = localStorage.getItem(SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+    try {
+      var raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function savedTimeLabel(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return "";
+      var hh = String(d.getHours()).padStart(2, "0"), mm = String(d.getMinutes()).padStart(2, "0");
+      return (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + hh + ":" + mm;
+    } catch (e) { return ""; }
+  }
+  function showBadge(sel) {
+    if (!savedBadge) return;
+    if (sel && sel.needs && sel.needs.length) {
+      var when = sel.saved_at ? savedTimeLabel(sel.saved_at) : "";
+      savedBadge.textContent = "이 브라우저에 저장됨" + (when ? " · " + when : "") + " — 다음에 열면 그대로 복원됩니다";
+      savedBadge.classList.add("is-on");
+    } else {
+      savedBadge.textContent = "아직 저장 전 — 버튼을 누르면 이 브라우저에 저장됩니다";
+      savedBadge.classList.remove("is-on");
+    }
   }
   function collectSelection() {
     if (!form) return null;
@@ -36,12 +77,14 @@
     var noconEl = form.querySelector('input[name="nocon"]');
     var vipEl = form.querySelector('input[name="vip"]');
     var dayEl = form.querySelector('select[name="day"]');
+    var aiEl = form.querySelector('input[name="ai"]');
     return {
       needs: needs,
       ads: !!(adsEl && adsEl.checked) ? "1" : "",
       nocon: !!(noconEl && noconEl.checked) ? "1" : "",
       vip: !!(vipEl && vipEl.checked) ? "1" : "",
       day: dayEl ? dayEl.value : "25",
+      ai: aiEl ? String(aiEl.value || "0") : "0",
       saved_at: new Date().toISOString()
     };
   }
@@ -49,6 +92,7 @@
     var sel = collectSelection();
     if (!sel) return null;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(sel)); } catch (e) { /* 사파리 프라이빗 등 */ }
+    showBadge(sel);
     if (saveStatus) saveStatus.textContent = " · 저장했습니다(이 브라우저) — 다음에 열면 이 선택 그대로 이어집니다.";
     return sel;
   }
@@ -59,6 +103,7 @@
     if (saveStatus) saveStatus.textContent = " · 이 선택은 이 브라우저에 저장되어 다음에 열면 그대로 이어집니다.";
   } else if (form && !hasSelectionInUrl) {
     var saved = readSaved();
+    showBadge(saved);
     if (saved && saved.needs && saved.needs.length) {
       var qs = new URLSearchParams();
       qs.set("go", "1");
@@ -67,16 +112,22 @@
       if (saved.nocon === "1") qs.set("nocon", "1");
       if (saved.vip === "1") qs.set("vip", "1");
       if (saved.day) qs.set("day", saved.day);
+      if (saved.ai && saved.ai !== "0") qs.set("ai", saved.ai);
       location.replace("/?" + qs.toString() + location.hash);
     }
   }
-  var saveBtn = document.getElementById("save-plan");
-  if (saveBtn) saveBtn.addEventListener("click", saveSelection);
-  var saveBtn2 = document.getElementById("save-plan-result");
-  if (saveBtn2) saveBtn2.addEventListener("click", function () {
-    saveSelection();
-    if (statusEl) statusEl.textContent = "이 선택을 이 브라우저에 저장했습니다. 다음에 열면 같은 선택으로 바로 계산됩니다.";
-  });
+  function bindSave(btn) {
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      saveSelection();
+      var msg = "이 선택을 이 브라우저에 저장했습니다. " + (btn.id === "save-and-return" ? "다음 결제 전날 밤 10시에 이 주소를 다시 열면 그대로 이어집니다 — 받은 .ics 알림을 쓰면 더 확실합니다." : "다음에 열면 같은 선택으로 바로 계산됩니다.");
+      if (statusEl && btn.id !== "save-plan") statusEl.textContent = msg;
+      if (btn.id === "save-and-return" && saveStatus) saveStatus.textContent = " · 저장했습니다 — 다음에 열면 이 선택 그대로 이어집니다.";
+    });
+  }
+  bindSave(document.getElementById("save-plan"));
+  bindSave(document.getElementById("save-plan-result"));
+  bindSave(document.getElementById("save-and-return"));
 
   // ---------------------------------------------------------------- 결과 링크 복사
   var copyBtn = document.getElementById("copy-link");

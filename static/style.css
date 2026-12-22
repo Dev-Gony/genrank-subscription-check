@@ -515,6 +515,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 
 /* 실제 화면 스크린샷 */
 .shot-strip { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.shot-strip-3 { grid-template-columns: 300px 300px; margin-top: 12px; }
 .shot { margin: 0; }
 .shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--ink); background: var(--paper); }
 .shot img { max-height: 430px; object-fit: cover; object-position: top; }
@@ -781,4 +782,65 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   .cell-note, .cell-src { min-width: 0; }
   .ai-list li { grid-template-columns: 1fr; }
   .ai-tag { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+
+/* ====================================================================== v6
+   GenRank.com API 응답을 DP 목적함수에 직접 넣은 가중 최적화 + 첫 화면 저장 CTA/배지.
+   괘선·활자·종이/먹/주홍 한 색만 쓴다(그라데이션·이모지·색 띠·유리 상자 없음). */
+.return-title { margin: 0 0 4px; }
+.return-actions { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 4px 0 0; }
+.return-actions .btn { min-height: 46px; }
+.opt-ai { gap: 8px; flex: 1 1 260px; }
+.opt-ai input[type="range"] { width: 120px; min-height: 36px; accent-color: var(--accent); }
+.opt-ai output { font-size: 12.5px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.btn-lg { min-height: 50px; padding: 12px 18px; font-size: 15.5px; }
+.resume-bar { margin: 0 0 16px; padding: 12px 14px 10px; border: 2px solid var(--accent); background: var(--paper); }
+.resume-kicker { margin: 0 0 2px; font-size: 11.5px; letter-spacing: .1em; font-weight: 800; color: var(--accent); }
+.resume-title { margin: 0 0 8px; font-family: "Noto Serif KR", serif; font-size: clamp(18px, 2.1vw, 22px); line-height: 1.35; }
+.resume-sub { font-family: "Pretendard", sans-serif; font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.resume-actions { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.resume-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; }
+.save-badge { display: inline-block; font-size: 12px; font-weight: 700; color: var(--ink-2); border: 1px solid var(--rule); padding: 3px 8px; border-radius: var(--radius); line-height: 1.4; }
+.save-badge.is-on { border-color: var(--keep); color: var(--keep); }
+.ai-opt { margin: 14px 0 0; padding: 12px 0 4px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.ai-opt-title { font-family: "Noto Serif KR", serif; font-size: clamp(19px, 2.3vw, 24px); font-weight: 400; margin: 0 0 6px; line-height: 1.35; }
+.ai-opt-desc { font-size: 13.5px; color: #2E2924; line-height: 1.6; margin: 0 0 8px; }
+.ai-mode-links { margin: 6px 0 8px; font-size: 13px; color: var(--ink-2); }
+.mode-link { display: inline-block; font-weight: 700; color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--rule); padding: 4px 0; min-height: 32px; }
+.mode-link:hover { border-color: var(--ink); }
+.mode-link.is-on { border-bottom-color: var(--accent); color: var(--accent); }
+.mode-link.is-on::after { content: " ✓"; font-size: 11px; }
+.ai-mode-links .sep { color: var(--ink-3); }
+.formula { margin: 6px 0 10px; padding: 8px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-family: "SFMono-Regular", Consolas, monospace; font-size: 12.5px; line-height: 1.7; color: var(--ink); }
+.formula-line { margin: 0; overflow-wrap: anywhere; }
+.formula-line .fx { display: inline-block; min-width: 4.6em; font-family: "Pretendard", sans-serif; font-weight: 800; color: var(--accent); }
+.formula-src { margin: 4px 0 0; font-family: "Pretendard", sans-serif; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.formula-src a { color: var(--ink); font-weight: 600; }
+.obj-table, .obj-modes { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.obj-table caption, .obj-modes caption { text-align: left; font-size: 12px; color: var(--ink-2); padding-bottom: 4px; }
+.obj-table th, .obj-table td, .obj-modes th, .obj-modes td { text-align: left; vertical-align: top; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); }
+.obj-table thead th, .obj-modes thead th { font-size: 11.5px; letter-spacing: .04em; color: var(--ink-2); border-bottom: 1.5px solid var(--ink); }
+.obj-table tbody th, .obj-modes tbody th { font-weight: 700; }
+.obj-modes tr.is-on td, .obj-modes tr.is-on th { background: var(--paper-2); }
+.ai-opt-change { margin: 8px 0 0; padding: 8px 10px; border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); background: var(--accent-soft); font-size: 13px; line-height: 1.55; color: #4A2E25; }
+.ai-opt-change strong { color: #8E2A13; }
+@media (max-width: 760px) {
+  .return-actions .btn { flex: 1 1 100%; }
+  .opt-ai { flex: 1 1 100%; }
+  .opt-ai input[type="range"] { flex: 1 1 auto; width: auto; min-width: 110px; }
+  .resume-bar { padding: 10px 10px 8px; }
+  .resume-actions .btn { flex: 1 1 100%; }
+  .save-badge { flex: 1 1 100%; }
+  .obj-table, .obj-modes { font-size: 11.5px; }
+  .obj-table thead, .obj-modes thead { display: none; }
+  .obj-table caption, .obj-modes caption { display: block; width: 100%; }
+  .obj-table, .obj-table tbody, .obj-table tr, .obj-table th, .obj-table td,
+  .obj-modes, .obj-modes tbody, .obj-modes tr, .obj-modes th, .obj-modes td { display: block; width: 100%; }
+  .obj-table tr, .obj-modes tr { padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .obj-table th, .obj-table td, .obj-modes th, .obj-modes td { border: 0; padding: 1px 0; font-size: 12.5px; line-height: 1.55; }
+  .obj-table tbody th, .obj-modes tbody th { font-size: 14px; }
+  .obj-table td[data-label]::before, .obj-modes td[data-label]::before { content: attr(data-label) " · "; color: var(--ink-2); font-weight: 700; font-size: 11.5px; }
+  .obj-modes tr.is-on { border-left: 3px solid var(--accent); padding-left: 8px; }
+  .formula { font-size: 11.5px; line-height: 1.6; }
+  .formula-line .fx { min-width: 100%; display: block; }
 }

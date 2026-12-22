@@ -36,17 +36,22 @@ from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full
                              delta_label, encode_plan, josa, next_billing_date, pct, seed_plan, trend_svg,
                              verdict_card_svg, verdict_case_no, verdict_equivalents, won)
 from genrank.insights import Insights
-from genrank.bundles import (CHECKED as BUNDLE_CHECKED, GROUPS as BUNDLE_GROUPS, OPTIONS as BUNDLE_OPTIONS,
-                             OPTION_BY_ID as BUNDLE_OPTION_BY_ID, SERVICES as BUNDLE_SERVICES,
-                             SOURCES as BUNDLE_SOURCES,
+from genrank.bundles import (AI_WEIGHT_MODES as BUNDLE_AI_MODES, CHECKED as BUNDLE_CHECKED,
+                             GENRANK_WEIGHTS as BUNDLE_GENRANK_WEIGHTS, GROUPS as BUNDLE_GROUPS,
+                             OPTION_ENTITIES as BUNDLE_OPTION_ENTITIES, OPTIONS as BUNDLE_OPTIONS,
+                             OPTION_BY_ID as BUNDLE_OPTION_BY_ID, ROUTE_CAP as BUNDLE_ROUTE_CAP,
+                             SERVICES as BUNDLE_SERVICES, SOURCES as BUNDLE_SOURCES,
                              BUNDLE_GENRANK_SOURCES, ai_first as bundle_ai_first,
+                             ai_mode_for as bundle_ai_mode_for,
                              bundle_bundle_count, cancel_plan as bundle_cancel_plan, bundle_catalog_rows,
+                             compare_modes as bundle_compare_modes,
                              cross_findings as bundle_cross, bundle_friction_rows, bundle_ics,
-                             pair_finding as bundle_pair,
+                             genrank_signals as bundle_genrank_signals,
+                             objective_formula as bundle_objective_formula, pair_finding as bundle_pair,
                              receipt_svg as bundle_receipt, solve as bundle_solve)
 from genrank.weekly import load_cached_edition, refresh_if_newer
 
-BUILD_VERSION = "5.0.0"
+BUILD_VERSION = "6.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
 SEED_NEEDS = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
@@ -67,6 +72,15 @@ def _parse_needs(args) -> tuple[list[str], bool]:
     if not submitted:
         return list(SEED_NEEDS), False
     return out, True
+
+
+def _parse_ai_weight(args) -> int:
+    """GenRank 가중치 w(0~100%) — 0=절약 우선, 50=AI 추천 균형, 100=AI 신뢰 우선."""
+    try:
+        v = int(float(args.get("ai") or 0))
+    except (TypeError, ValueError):
+        v = 0
+    return max(0, min(100, v))
 
 
 def _live_check(settings: Settings) -> dict:
@@ -352,11 +366,20 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         ads_allowed = request.args.get("ads") == "1"
         allow_contract = request.args.get("nocon") != "1"
         uplus_vip = request.args.get("vip") == "1"
+        ai_weight = _parse_ai_weight(request.args)
         try:
             day = max(1, min(31, int(request.args.get("day") or 25)))
         except ValueError:
             day = 25
-        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        # v6: GenRank.com API 응답(mention_rate·per_1000won·model_consensus·rank_delta)을
+        #     DP 목적함수에 직접 넣는다 — w=0이면 순수 최저가, w>0이면 조합이 바뀔 수 있다.
+        signals = bundle_genrank_signals(edition)
+        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract,
+                           uplus_vip=uplus_vip, genrank=signals, ai_weight=ai_weight / 100.0)
+        modes = bundle_compare_modes(needs, ads_allowed=ads_allowed, allow_contract=allow_contract,
+                                     uplus_vip=uplus_vip, genrank=signals)
+        ai_mode = bundle_ai_mode_for(ai_weight)
+        formula = bundle_objective_formula(signals)
         ai = bundle_ai_first(edition, needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
         for item in ai["items"]:
             item["in_my_bundle"] = any(item["need"] in o["covers"] for o in sol["chosen"])
@@ -385,9 +408,27 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             qs.append(("nocon", "1"))
         if uplus_vip:
             qs.append(("vip", "1"))
+        if ai_weight:
+            qs.append(("ai", str(ai_weight)))
         qs.append(("day", str(day)))
         ics_qs = "&".join(f"{k}={quote(str(v), safe='')}" for k, v in qs)
         svg_qs = ics_qs
+
+        def _mode_url(w_pct: int) -> str:
+            parts = [("go", "1")] + [("need", k) for k in needs]
+            if ads_allowed:
+                parts.append(("ads", "1"))
+            if not allow_contract:
+                parts.append(("nocon", "1"))
+            if uplus_vip:
+                parts.append(("vip", "1"))
+            parts.append(("day", str(day)))
+            if w_pct:
+                parts.append(("ai", str(w_pct)))
+            return "/?" + "&".join(f"{k}={quote(str(v), safe='')}" for k, v in parts) + "#ai-optimizer"
+        mode_links = [{"w": m["w"], "label": m["label"], "desc": m["desc"],
+                       "url": _mode_url(m["w"]), "on": m["w"] == ai_weight}
+                      for m in BUNDLE_AI_MODES]
 
         picker_groups = []
         for g in BUNDLE_GROUPS:
@@ -439,6 +480,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
             last_checked_week=last.get("week"), last_checked_error=last.get("err"),
             cron_last_checked=cron_last,
+            ai_weight=ai_weight, ai_mode=ai_mode, mode_links=mode_links, ai_modes=modes,
+            formula=formula, genrank_weights=BUNDLE_GENRANK_WEIGHTS, route_cap=BUNDLE_ROUTE_CAP,
+            per1000_max=signals["per1000_max"], option_entities=BUNDLE_OPTION_ENTITIES,
             meta=_meta(title, desc, "og-home.png", "/", jsonld),
         )
 
@@ -449,7 +493,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         ads_allowed = request.args.get("ads") == "1"
         allow_contract = request.args.get("nocon") != "1"
         uplus_vip = request.args.get("vip") == "1"
-        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        signals = bundle_genrank_signals(edition)
+        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip,
+                           genrank=signals, ai_weight=_parse_ai_weight(request.args) / 100.0)
         ai = bundle_ai_first(edition, needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
         svg = bundle_receipt(sol, ai, today_label=date_full_ko(today) + " 밤", week_start=edition.week_start,
                              week_label=edition.week_label)
@@ -469,7 +515,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             day = max(1, min(31, int(request.args.get("day") or 25)))
         except ValueError:
             day = 25
-        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip)
+        signals = bundle_genrank_signals(edition)
+        sol = bundle_solve(needs, ads_allowed=ads_allowed, allow_contract=allow_contract, uplus_vip=uplus_vip,
+                           genrank=signals, ai_weight=_parse_ai_weight(request.args) / 100.0)
         rows = bundle_cancel_plan(sol)
         site_url = (request.url_root or "http://localhost:5000/").rstrip("/")
         body = bundle_ics(rows, site_url, today, day)
