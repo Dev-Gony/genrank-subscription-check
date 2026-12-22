@@ -4,7 +4,7 @@
 <header class="cat-hero">
   <p class="kicker">방법·출처·API·개인정보</p>
   <h1>이 도구는 어떻게 데이터를 쓰나</h1>
-  <p class="lede">내 구독 점검은 매달 카드 결제일 전날 밤, 해지할지 말지 10분 안에 정하도록 만든 개인 도구입니다. 순위를 감상하는 화면이 아니라 <strong>오늘 밤의 결정</strong>을 돕는 화면이라, GenRank.com의 주간 측정값을 내 결제일·요금·결정과 겹쳐 씁니다.</p>
+  <p class="lede">구독 판결서는 매달 카드 결제일 전날 밤, 내일 빠져나갈 구독에 <strong>유지·해지·갈아타기 도장</strong>을 찍어 10분 안에 결정을 끝내도록 만든 개인 도구입니다. 순위를 감상하는 화면이 아니라 <strong>오늘 밤의 판결</strong>을 돕는 화면이라, GenRank.com의 주간 측정값을 내 결제일·요금·도장과 겹쳐 씁니다.</p>
   <p class="source-line">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
 </header>
 
@@ -12,7 +12,7 @@
   <div class="sheet-head"><span class="num">01</span><h2>누가, 언제, 왜 여나</h2></div>
   <p><strong>여는 순간:</strong> 월급 200만 원대·1인가구 30대 직장인이 매달 카드 결제일 전날 밤 10시, “내일 이거 빠져나가는데 이번 달은 진짜 볼까?” 싶을 때 엽니다.</p>
   <p><strong>지금까지는:</strong> 카드 앱 명세서를 훑고, 해지할 서비스 이름을 하나씩 검색해 각자 해지 페이지를 찾아 들어갔습니다. 어느 서비스가 아깝고 어느 대안이 있는지는 감으로 정했습니다.</p>
-  <p><strong>이 도구로는:</strong> ① 결제일이 가까운 순서와 내일 빠져나갈 금액을 먼저 보고 ② 각 구독을 GenRank.com 이번 주 측정에서 AI 6곳이 얼마나 자주 부르는지·지난주와 순위가 어디인지·대신 부르는 서비스가 무엇인지 확인한 뒤 ③ 유지·해지·갈아타기를 눌러 아끼는 돈을 계산하고 ④ 결제일 전날 밤 10시 알림(.ics)을 캘린더에 박습니다.</p>
+  <p><strong>이 도구로는:</strong> ① 내일 빠져나갈 금액을 먼저 보고 ② 결제일이 가까운 구독에 <strong>유지 도장·해지 도장·갈아타기 도장</strong>을 찍으면 즉석 판결서 번호·연/5년 누적 절감액·월세/항공권 환산·공유용 판결서 SVG 카드가 바로 바뀌고 ③ 판결 근거는 부속서 A(질문 반전)·B(1,000원당 호명)·C(AI 격차)·D(숨은 중복)·E(구독별 호명 기록)에 원문 링크와 함께 있으며 ④ 결제일 전날 밤 10시 알림(.ics)을 캘린더에 박습니다.</p>
   <p class="hint">GenRank.com의 순위·언급률은 AI 답변에 브랜드가 나온 빈도를 센 값입니다. 제품의 품질이나 판매 순위가 아닙니다. 최종 결정은 지난달 실제로 쓴 기록과 함께 내가 합니다.</p>
 </section>
 
@@ -43,10 +43,12 @@
     <li><strong>아끼는 돈</strong> — 해지로 고른 구독의 내가 입력한 월 요금 합계(연 = ×12). 갈아타기는 대안 서비스의 기본 요금과의 차액. 입력한 요금은 내가 고친 값이며 서비스의 공식 청구액과 다를 수 있습니다.</li>
     <li><strong>결제일 계산</strong> — 입력한 결제일을 오늘 날짜와 비교해 다음 결제일·D-day·결제 전날 밤을 계산합니다. .ics 알림은 결제일 자정에 맞추고 2시간 전(전날 밤 10시) 울리게 합니다.</li>
     <li><strong>가격 기본값</strong> — 2026년 12월 각 서비스 공개 요금을 바탕으로 한 기본값입니다. 결제 전에 공식 가격을 확인하고 내 결제 금액으로 고치세요. 앱스토어 결제는 웹보다 비쌀 수 있습니다.</li>
-    <li><strong>질문 반전(발견 01)</strong> — 질문마다 AI 6곳 응답의 엔티티 순위(<code>rank</code>) 1번을 모아, 가장 많은 AI가 1순위로 꼽은 서비스를 셉니다. 카테고리 종합 1위(<code>rankings[0]</code>)가 1순위인 질문이 몇 개인지 세어 비교합니다.</li>
-    <li><strong>1,000원당 AI 호명(발견 02)</strong> — 언급률(%) × 1,000 ÷ 월 요금(원). 예: 쿠팡플레이 {{ '%.1f'|format(findings.price_map.top.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.top.price }}원 = {{ '%.2f'|format(findings.price_map.top.per_1000) }}%p. ChatGPT Plus {{ '%.1f'|format(findings.price_map.bottom.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.bottom.price }}원 = {{ '%.2f'|format(findings.price_map.bottom.per_1000) }}%p. AI 답변 언급 기준이며 서비스 품질·가치를 말하지 않습니다.</li>
-    <li><strong>AI 격차(발견 03)</strong> — 같은 카테고리 <code>matrix</code>의 모델별 <code>mentions/trials</code> 중 최고와 최저의 차이(%p).</li>
-    <li><strong>숨은 중복(발견 04)</strong> — 한 서비스의 요금제에 다른 서비스가 포함된 쌍(유튜브 프리미엄→YouTube Music, 쿠팡 와우→쿠팡플레이)에서 포함된 쪽의 월 요금 × 12를 ‘버리는 돈’으로 계산합니다.</li>
+    <li><strong>판결서 번호</strong> — 오늘 날짜와 내 구독표·도장(구독·요금·결제일·결정·메모·체크리스트)을 정렬된 JSON으로 직렬화해 FNV-1a 32비트 해시의 아래 4자리를 붙입니다: <code>YYYY-MMDD-XXXX</code>. 같은 날 같은 구독표·도장이면 같은 번호, 도장 하나만 바꿔도 번호가 바뀝니다(서버 Python과 브라우저 JS가 같은 규칙).</li>
+    <li><strong>5년 누적 절감액·환산</strong> — 해지·갈아타기로 아끼는 월 금액 × 60개월. 환산은 예시 기준(월세 60만 원/월, 제주 왕복 항공권 12만 원)으로 나눈 참고값입니다.</li>
+    <li><strong>질문 반전(부속서 A)</strong> — 질문마다 AI 6곳 응답의 엔티티 순위(<code>rank</code>) 1번을 모아, 가장 많은 AI가 1순위로 꼽은 서비스를 셉니다. 카테고리 종합 1위(<code>rankings[0]</code>)가 1순위인 질문이 몇 개인지 세어 비교합니다.</li>
+    <li><strong>1,000원당 AI 호명(부속서 B)</strong> — 언급률(%) × 1,000 ÷ 월 요금(원). 예: 쿠팡플레이 {{ '%.1f'|format(findings.price_map.top.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.top.price }}원 = {{ '%.2f'|format(findings.price_map.top.per_1000) }}%p. ChatGPT Plus {{ '%.1f'|format(findings.price_map.bottom.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.bottom.price }}원 = {{ '%.2f'|format(findings.price_map.bottom.per_1000) }}%p. AI 답변 언급 기준이며 서비스 품질·가치를 말하지 않습니다.</li>
+    <li><strong>AI 격차(부속서 C)</strong> — 같은 카테고리 <code>matrix</code>의 모델별 <code>mentions/trials</code> 중 최고와 최저의 차이(%p).</li>
+    <li><strong>숨은 중복(부속서 D)</strong> — 한 서비스의 요금제에 다른 서비스가 포함된 쌍(유튜브 프리미엄→YouTube Music, 쿠팡 와우→쿠팡플레이)에서 포함된 쪽의 월 요금 × 12를 ‘버리는 돈’으로 계산합니다.</li>
   </ul>
 </section>
 
@@ -67,7 +69,7 @@
   <p class="note">API 키가 없거나 GenRank.com이 느리거나 실패해도 앱은 멈추지 않습니다. 아래 주소로 세 가지 상태를 그대로 볼 수 있고, 화면에 보이는 문구는 실제 예외 처리와 같습니다.</p>
   <ul class="how-list">
     <li><a href="/?demo=error">오류 화면 — <code>/?demo=error</code></a>: “GenRank.com API 응답이 오지 않고 있습니다 — 저장된 스냅샷으로 계속 보여 드립니다” 배너.</li>
-    <li><a href="/?demo=empty">빈 결과 화면 — <code>/?demo=empty</code></a>: “아직 이번 주 측정이 올라오지 않았습니다” 빈 상태(발견·호명 자리).</li>
+    <li><a href="/?demo=empty">빈 결과 화면 — <code>/?demo=empty</code></a>: “아직 이번 주 측정이 올라오지 않았습니다” 빈 상태(부속서·호명 기록 자리).</li>
     <li><a href="/?demo=loading">불러오는 중 화면 — <code>/?demo=loading</code></a>: “GenRank.com에서 이번 주 측정을 불러오는 중…” 배너가 1.4초 뒤 “불러왔습니다”로 바뀝니다.</li>
   </ul>
   <p class="fineprint">실제 코드 경로: <code>/api/edition-status</code>가 6초 안에 응답하지 않으면 브라우저가 요청을 중단하고 바닥말 상태 줄에 “상태 확인이 느리거나 응답이 없어 저장된 스냅샷을 계속 보여 드립니다”라고 표시합니다. 존재하지 않는 주소는 404 화면, 서버 오류는 500 화면으로 안내합니다.</p>
@@ -76,8 +78,8 @@
 <section class="sheet" id="shots">
   <div class="sheet-head"><span class="num">06</span><h2>화면 — 휴대전화 390px · 데스크톱 1280px</h2><span class="sheet-note">Playwright 캡처</span></div>
   <div class="shot-strip">
-    <figure class="shot shot-mobile"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 홈 화면: 종이색 배경, 오늘의 발견 3줄 요약, 내일 13,500원 넷플릭스 결제 예고, 한 줄 전체 너비의 유지·해지·갈아타기 버튼"><figcaption>휴대전화 390px — 홈</figcaption></figure>
-    <figure class="shot shot-desktop"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 홈 화면: 괘선과 활자로 나눈 결제 예고, 오늘의 발견 3종(질문 반전 표·구독료×언급률 지도·AI 격차 막대)"><figcaption>데스크톱 1280px — 홈</figcaption></figure>
+    <figure class="shot shot-mobile"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 홈 화면: 종이색 배경, 구독 판결서 사건번호, 내일 13,500원 넷플릭스 결제 예고, 한 줄 전체 너비의 유지 도장·해지 도장·갈아타기 도장 버튼"><figcaption>휴대전화 390px — 홈</figcaption></figure>
+    <figure class="shot shot-desktop"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 홈 화면: 괘선과 활자로 나눈 구독 판결서, 결제 예고 도장 줄, 주문(절감액·5년 누적·환산), 공유용 판결서 SVG 카드"><figcaption>데스크톱 1280px — 홈</figcaption></figure>
   </div>
   <p class="fineprint">색: 종이 <code>#F3EEE4</code> · 먹 <code>#1A1714</code> · 주홍 <code>#C63B1D</code>(포인트 한 가지) · 유지 초록 <code>#1D5A43</code> · 갈아타기 <code>#2C4A6B</code>. 글꼴: Noto Serif KR 제목, Pretendard 본문(자체 호스팅). 보라·파랑 그라데이션, 이모지 아이콘, 색 띠 카드, 비슷한 카드 격자, 유리 상자 없음. 모든 스타일은 첫 HTML의 <code>&lt;style id="app-css"&gt;</code>에 인라인되어 있습니다.</p>
 </section>

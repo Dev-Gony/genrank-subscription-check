@@ -628,6 +628,120 @@ def seed_plan() -> dict:
     return normalize_plan(json.loads(json.dumps(SEED_PLAN)))
 
 
+# ---------------------------------------------------------------------------
+# 판결서 — 결정적 사건번호 · 환산 · 공유용 SVG 카드
+# ---------------------------------------------------------------------------
+RENT_MONTHLY_KRW = 600_000       # 환산 예시: 월세 60만 원
+FLIGHT_ROUNDTRIP_KRW = 120_000    # 환산 예시: 제주 왕복 항공권 12만 원
+
+
+def canonical_plan_json(plan: dict) -> str:
+    """브라우저 app.js의 stableStringify와 같은 규칙(키 정렬 · 공백 없음)으로 구독표를 직렬화한다."""
+    obj = {"s": plan.get("s") or [], "c": plan.get("c") or [], "n": plan.get("n") or {}, "q": plan.get("q") or {}}
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def fnv1a32(text: str) -> int:
+    h = 0x811C9DC5
+    for b in text.encode("utf-8"):
+        h ^= b
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def verdict_case_no(plan: dict, today: date | None = None) -> str:
+    """즉석 판결서 번호. 같은 날 같은 구독표·도장이면 같은 번호, 도장을 바꾸면 번호가 바뀐다."""
+    today = today or datetime.now(KST).date()
+    h = fnv1a32(canonical_plan_json(plan))
+    return f"{today.year}-{today.month:02d}{today.day:02d}-{h & 0xFFFF:04X}"
+
+
+def verdict_equivalents(saved_yearly: int | float | None) -> dict:
+    sy = max(0, float(saved_yearly or 0))
+    return {
+        "rent_monthly": RENT_MONTHLY_KRW,
+        "flight_fare": FLIGHT_ROUNDTRIP_KRW,
+        "rent_months": round(sy / RENT_MONTHLY_KRW, 1),
+        "flights": round(sy / FLIGHT_ROUNDTRIP_KRW, 1),
+        "text": (f"월세 {RENT_MONTHLY_KRW // 10000}만 원 치 {round(sy / RENT_MONTHLY_KRW, 1):.1f}개월 · "
+                 f"제주 왕복 항공권({FLIGHT_ROUNDTRIP_KRW // 10000}만 원) 치 {round(sy / FLIGHT_ROUNDTRIP_KRW, 1):.1f}장"),
+    }
+
+
+VERDICT_STAMP_COLORS = {"keep": "#1D5A43", "cancel": "#BD3418", "swap": "#2C4A6B", "": "#6A6258"}
+
+
+def _svg_escape(s) -> str:
+    return (str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def verdict_card_svg(plan_view: dict, *, case_no: str, today: date, week_start: str, week_label: str,
+                     methodology_version: str = "7.2") -> str:
+    """공유용 판결서 SVG 카드(600×800). 도장을 누를 때마다 브라우저에서 같은 모양으로 다시 그린다."""
+    W, H = 600, 800
+    ink, ink2, ink3 = "#1A1714", "#57504A", "#6A6258"
+    paper, paper2, rule, accent = "#F3EEE4", "#EAE2D4", "#C9BEAC", "#BD3418"
+    saved_total = _svg_escape(won(plan_view["saved_total"]))
+    saved_yearly = _svg_escape(won(plan_view["saved_yearly"]))
+    saved_5y = _svg_escape(won(plan_view["saved_yearly"] * 5))
+    monthly = _svg_escape(won(plan_view["monthly_total"]))
+    saved5_color = accent if plan_view["saved_total"] else ink3
+    date_txt = (f"{today.year}년 {today.month}월 {today.day}일 "
+                f"{WEEKDAYS[today.weekday()]}요일 밤 · 서울 1인가구")
+    esc_case = _svg_escape(case_no)
+    out: list[str] = [
+        '<svg xmlns="http://www.w3.org/2000/svg" id="verdict-card-svg" viewBox="0 0 600 800" '
+        'width="600" height="800" role="img" aria-label="구독 판결서 카드 제' + esc_case +
+        '호 — 이번 달 유지·해지·갈아타기 도장과 절감액">',
+        '<rect x="0" y="0" width="600" height="800" fill="' + paper + '"/>',
+        '<rect x="18" y="18" width="564" height="764" fill="none" stroke="' + ink + '" stroke-width="2.5"/>',
+        '<text x="44" y="68" font-family="Noto Serif KR, Georgia, serif" font-size="30" fill="' + ink + '">구독 판결서</text>',
+        '<text x="556" y="66" text-anchor="end" font-family="Pretendard, sans-serif" font-size="14" '
+        'font-weight="700" fill="' + ink2 + '">제 ' + esc_case + ' 호</text>',
+        '<line x1="44" y1="88" x2="556" y2="88" stroke="' + ink + '" stroke-width="2"/>',
+        '<text x="44" y="116" font-family="Pretendard, sans-serif" font-size="13.5" fill="' + ink2 + '">' + _svg_escape(date_txt) + '</text>',
+        '<text x="44" y="150" font-family="Pretendard, sans-serif" font-size="12" font-weight="700" '
+        'letter-spacing="1.6" fill="' + accent + '">주문 (主文)</text>',
+        '<text x="44" y="194" font-family="Pretendard, sans-serif" font-size="27" font-weight="800" fill="' + ink + '">'
+        '월 ' + saved_total + ' · 연 ' + saved_yearly + '</text>',
+        '<text x="44" y="226" font-family="Pretendard, sans-serif" font-size="17" font-weight="700" fill="' + saved5_color + '">'
+        '5년 누적 ' + saved_5y + '</text>',
+        '<text x="556" y="226" text-anchor="end" font-family="Pretendard, sans-serif" font-size="12.5" fill="' + ink2 + '">'
+        '이번 달 결제 예정 ' + monthly + '</text>',
+        '<line x1="44" y1="248" x2="556" y2="248" stroke="' + rule + '" stroke-width="1"/>',
+    ]
+    rows = plan_view["rows"][:5]
+    y = 292
+    for it in rows:
+        col = VERDICT_STAMP_COLORS.get(it["decision"], ink3)
+        name = _svg_escape(it["name"])[:18]
+        has_dec = bool(it["decision"])
+        stamp_txt = _svg_escape(it["decision_label"] + " 도장") if has_dec else "미정"
+        dday_col = accent if it["dday"] <= 1 else ink2
+        out += [
+            '<text x="44" y="' + str(y) + '" font-family="Pretendard, sans-serif" font-size="13" font-weight="800" fill="' + dday_col + '">' + _svg_escape(it["dday_label"]) + '</text>',
+            '<text x="44" y="' + str(y + 26) + '" font-family="Noto Serif KR, Georgia, serif" font-size="22" fill="' + ink + '">' + name + '</text>',
+            '<text x="44" y="' + str(y + 46) + '" font-family="Pretendard, sans-serif" font-size="12" fill="' + ink2 + '">월 ' + _svg_escape(won(it["price"])) + ' · ' + _svg_escape(it["decision_label"]) + '</text>',
+            '<rect x="432" y="' + str(y + 2) + '" width="124" height="32" rx="3" fill="' + (col if has_dec else "none") + '" stroke="' + col + '" stroke-width="1.8"/>',
+            '<text x="494" y="' + str(y + 23) + '" text-anchor="middle" font-family="Pretendard, sans-serif" font-size="13.5" font-weight="800" fill="' + ("#FFFFFF" if has_dec else ink3) + '">' + stamp_txt + '</text>',
+            '<line x1="44" y1="' + str(y + 58) + '" x2="556" y2="' + str(y + 58) + '" stroke="' + paper2 + '" stroke-width="1"/>',
+        ]
+        y += 76
+    if not rows:
+        out.append('<text x="44" y="' + str(y) + '" font-family="Pretendard, sans-serif" font-size="16" fill="' + ink2 + '">아직 구독표가 비어 있습니다 — 구독을 고르면 판결서가 만들어집니다.</text>')
+    elif len(plan_view["rows"]) > len(rows):
+        out.append('<text x="44" y="' + str(y - 58) + '" font-family="Pretendard, sans-serif" font-size="12" fill="' + ink3 + '">외 ' + str(len(plan_view["rows"]) - len(rows)) + '건은 01 판결서에서</text>')
+    out += [
+        '<line x1="44" y1="700" x2="556" y2="700" stroke="' + ink + '" stroke-width="2"/>',
+        '<text x="44" y="726" font-family="Pretendard, sans-serif" font-size="12.5" font-weight="700" fill="' + ink + '">측정 주 ' + _svg_escape(week_start) + ' (' + _svg_escape(week_label) + ') · 방법론 v' + _svg_escape(methodology_version) + ' · 출처: GenRank.com</text>',
+        '<text x="44" y="746" font-family="Pretendard, sans-serif" font-size="11" fill="' + ink2 + '">GenRank.com 지수는 AI 답변 언급 기준이며 품질·판매 순위가 아닙니다.</text>',
+        '<text x="44" y="766" font-family="Pretendard, sans-serif" font-size="11" fill="' + ink3 + '">결제 전날 밤 · 1인가구 구독 판결서 — nae-gudok-jeomgeom.vercel.app</text>',
+        '</svg>',
+    ]
+    return "\n".join(out)
+
+
 def next_billing_date(today: date, day: int) -> date:
     """오늘(포함) 이후 처음 돌아오는 결제일."""
     day = max(1, min(31, int(day)))
@@ -709,6 +823,9 @@ def build_plan_view(edition: Edition, plan: dict, today: date | None = None) -> 
         "swap_saving": swap_saving,
         "saved_total": saved + swap_saving,
         "saved_yearly": (saved + swap_saving) * 12,
+        "saved_3y": (saved + swap_saving) * 36,
+        "saved_5y": (saved + swap_saving) * 60,
+        "equiv": verdict_equivalents((saved + swap_saving) * 12),
         "kept": kept,
         "pending": pending,
         "counts": counts,
@@ -836,7 +953,7 @@ def build_ics(edition: Edition, plan_view: dict, site_url: str, today: date | No
         "PRODID:-//Nae Gudok Jeomgeom//KO",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
-        _ics_fold("X-WR-CALNAME:내 구독 점검 — 결제일 전날 밤"),
+        _ics_fold("X-WR-CALNAME:구독 판결서 — 결제 전날 밤"),
         _ics_fold("X-WR-CALDESC:결제일 전날 밤 10시에 구독 유지·해지 결정을 알려 줍니다. 출처: GenRank.com"),
         "X-WR-TIMEZONE:Asia/Seoul",
         "BEGIN:VTIMEZONE",

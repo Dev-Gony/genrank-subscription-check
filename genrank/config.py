@@ -1,4 +1,4 @@
-"""설정 — 내 구독 점검 (GenRank.com 공모전 2027 개발 트랙 출품작).
+"""설정 — 구독 판결서 (GenRank.com 공모전 2027 개발 트랙 출품작).
 
 모든 상수(서비스 목록, 카테고리, 링크, 환경 설정)를 한 곳에 둔다.
 GenRank.com API 키는 서버 환경변수(GENRANK_API_KEY)에서만 읽고 절대 화면·저장소에 쓰지 않는다.
@@ -11,8 +11,8 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-APP_NAME = "내 구독 점검"
-APP_TAGLINE = "결제일 전날 밤 10분"
+APP_NAME = "구독 판결서"
+APP_TAGLINE = "결제 전날 밤 · 1인가구"
 ATTRIBUTION = "출처: GenRank.com"
 GENRANK_HOME = "https://www.genrank.com/ko-kr"
 GENRANK_CONTEST = "https://www.genrank.com/ko-kr/contest"

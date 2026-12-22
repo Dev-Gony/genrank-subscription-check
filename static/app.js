@@ -1,6 +1,6 @@
-/* 내 구독 점검 — 브라우저 동작.
-   서버가 첫 HTML을 다 그려 두고(SSR), 여기서는 구독표 편집·결정 버튼·계산·캘린더 링크·
-   결정 카드 PNG만 맡는다. 개인 구독표는 localStorage와 주소의 ?p= 에만 있고 서버로 보내지 않는다. */
+/* 구독 판결서 — 브라우저 동작.
+   서버가 첫 HTML을 다 그려 두고(SSR), 여기서는 도장·구독표 편집·계산·판결서 번호·SVG 카드·캘린더 링크만 맡는다.
+   개인 구독표는 localStorage와 주소의 ?p= 에만 있고 서버로 보내지 않는다. */
 (function () {
   "use strict";
 
@@ -227,7 +227,7 @@
   function dueRowHTML(it) {
     var ext = it.genrankUrl ? ' · <a class="ext-link" href="' + esc(it.genrankUrl) + '" target="_blank" rel="noopener">GenRank.com ' + esc(it.name) + ' 페이지 ↗</a>' : "";
     var meta = it.hasInsight
-      ? esc(it.categoryName) + " " + it.rank + "위" + deltaTxt(it.delta) + " · AI 6곳 중 " + it.mentionedBy + "곳 언급 (" + pct(it.rate) + ")" + ext
+      ? "판결 참고: <a href=\"#appendix-e\">부속서 E</a>" + ext
       : "직접 추가한 구독 · GenRank.com 색인 밖";
     var nameHtml = it.url ? '<a class="due-name" href="' + it.url + '">' + esc(it.name) + '</a>' : '<span class="due-name">' + esc(it.name) + '</span>';
     function seg(v, label) {
@@ -245,7 +245,7 @@
       '<div class="due-when"><span class="dday">' + esc(it.ddayLabel) + '</span><span class="due-date">' + esc(it.chargeLabel) + '</span><span class="due-night">' + esc(it.nightLabel) + '</span></div>' +
       '<div class="due-main">' + nameHtml + '<span class="due-meta">' + meta + '</span></div>' +
       '<div class="due-amount">' + won(it.price) + '</div>' +
-      '<div class="seg" role="group" aria-label="' + esc(it.name) + ' 이번 달 결정">' + seg("keep", "유지") + seg("cancel", "해지") + seg("swap", "갈아타기") + '</div>' +
+      '<div class="seg seg-stamp" role="group" aria-label="' + esc(it.name) + ' 이번 달 도장">' + seg("keep", "유지 도장") + seg("cancel", "해지 도장") + seg("swap", "갈아타기 도장") + '</div>' +
       swap + '</li>';
   }
 
@@ -296,14 +296,100 @@
   }
 
   function updateIcsLink() {
-    var a = document.getElementById("ics-link");
-    if (!a) return;
     var p = encodePlan(state);
-    if (document.body.dataset.page === "subs" && a.dataset.only) {
-      a.href = "/calendar.ics?p=" + encodeURIComponent(p) + "&only=" + encodeURIComponent(a.dataset.only);
-    } else {
-      a.href = "/calendar.ics?p=" + encodeURIComponent(p);
+    var links = document.querySelectorAll("a[data-ics-link], #ics-link");
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if (document.body.dataset.page === "subs" && a.dataset.only) {
+        a.href = "/calendar.ics?p=" + encodeURIComponent(p) + "&only=" + encodeURIComponent(a.dataset.only);
+      } else {
+        a.href = "/calendar.ics?p=" + encodeURIComponent(p);
+      }
     }
+  }
+
+  // ---------------------------------------------------------------- 판결서 번호 · SVG 카드 (서버와 같은 규칙)
+  function stableStringify(x) {
+    if (x === null || typeof x !== "object") return JSON.stringify(x);
+    if (Array.isArray(x)) return "[" + x.map(stableStringify).join(",") + "]";
+    var keys = Object.keys(x).sort(), parts = [];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (x[k] === undefined) continue;
+      parts.push(JSON.stringify(k) + ":" + stableStringify(x[k]));
+    }
+    return "{" + parts.join(",") + "}";
+  }
+  function fnv1a32(str) {
+    var bytes = new TextEncoder().encode(str), h = 0x811c9dc5;
+    for (var i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+    return h >>> 0;
+  }
+  function canonicalPlan(p) {
+    return stableStringify({ s: p.s || [], c: p.c || [], n: p.n || {}, q: p.q || {} });
+  }
+  function verdictCaseNo(p) {
+    var h = fnv1a32(canonicalPlan(p || state));
+    var mm = String(TODAY.getMonth() + 1).padStart(2, "0"), dd = String(TODAY.getDate()).padStart(2, "0");
+    var hex = ("0000" + (h & 0xFFFF).toString(16).toUpperCase()).slice(-4);
+    return TODAY.getFullYear() + "-" + mm + dd + "-" + hex;
+  }
+  function verdictCardSVG(v) {
+    var ink = "#1A1714", ink2 = "#57504A", ink3 = "#6A6258", paper = "#F3EEE4", paper2 = "#EAE2D4", rule = "#C9BEAC", accent = "#BD3418";
+    var caseNo = verdictCaseNo(state);
+    var COL = { keep: "#1D5A43", cancel: "#BD3418", swap: "#2C4A6B", "": "#6A6258" };
+    var saved5 = v.savedYearly * 5;
+    var dateTxt = dateFull(TODAY) + " 밤 · 서울 1인가구";
+    var o = [];
+    function T(attrs, txt) { return "<text " + attrs + ">" + esc(txt) + "</text>"; }
+    o.push('<svg xmlns="http://www.w3.org/2000/svg" id="verdict-card-svg" viewBox="0 0 600 800" width="600" height="800" role="img" aria-label="구독 판결서 카드 제' + esc(caseNo) + '호 — 이번 달 유지·해지·갈아타기 도장과 절감액">');
+    o.push('<rect x="0" y="0" width="600" height="800" fill="' + paper + '"/>');
+    o.push('<rect x="18" y="18" width="564" height="764" fill="none" stroke="' + ink + '" stroke-width="2.5"/>');
+    o.push(T('x="44" y="68" font-family="Noto Serif KR, Georgia, serif" font-size="30" fill="' + ink + '"', "구독 판결서"));
+    o.push(T('x="556" y="66" text-anchor="end" font-family="Pretendard, sans-serif" font-size="14" font-weight="700" fill="' + ink2 + '"', "제 " + caseNo + " 호"));
+    o.push('<line x1="44" y1="88" x2="556" y2="88" stroke="' + ink + '" stroke-width="2"/>');
+    o.push(T('x="44" y="116" font-family="Pretendard, sans-serif" font-size="13.5" fill="' + ink2 + '"', dateTxt));
+    o.push(T('x="44" y="150" font-family="Pretendard, sans-serif" font-size="12" font-weight="700" letter-spacing="1.6" fill="' + accent + '"', "주문 (主文)"));
+    o.push(T('x="44" y="194" font-family="Pretendard, sans-serif" font-size="27" font-weight="800" fill="' + ink + '"', "월 " + won(v.savedTotal) + " · 연 " + won(v.savedYearly)));
+    o.push(T('x="44" y="226" font-family="Pretendard, sans-serif" font-size="17" font-weight="700" fill="' + (v.savedTotal ? accent : ink3) + '"', "5년 누적 " + won(saved5)));
+    o.push(T('x="556" y="226" text-anchor="end" font-family="Pretendard, sans-serif" font-size="12.5" fill="' + ink2 + '"', "이번 달 결제 예정 " + won(v.monthlyTotal)));
+    o.push('<line x1="44" y1="248" x2="556" y2="248" stroke="' + rule + '" stroke-width="1"/>');
+    var rows = v.items.slice(0, 5), y = 292;
+    rows.forEach(function (it) {
+      var col = COL[it.decision] || ink3, hasDec = !!it.decision;
+      var stamp = hasDec ? (it.decisionLabel + " 도장") : "미정";
+      o.push(T('x="44" y="' + y + '" font-family="Pretendard, sans-serif" font-size="13" font-weight="800" fill="' + (it.dday <= 1 ? accent : ink2) + '"', it.ddayLabel));
+      o.push(T('x="44" y="' + (y + 26) + '" font-family="Noto Serif KR, Georgia, serif" font-size="22" fill="' + ink + '"', String(it.name).slice(0, 18)));
+      o.push(T('x="44" y="' + (y + 46) + '" font-family="Pretendard, sans-serif" font-size="12" fill="' + ink2 + '"', "월 " + won(it.price) + " · " + it.decisionLabel));
+      o.push('<rect x="432" y="' + (y + 2) + '" width="124" height="32" rx="3" fill="' + (hasDec ? col : "none") + '" stroke="' + col + '" stroke-width="1.8"/>');
+      o.push(T('x="494" y="' + (y + 23) + '" text-anchor="middle" font-family="Pretendard, sans-serif" font-size="13.5" font-weight="800" fill="' + (hasDec ? "#FFFFFF" : ink3) + '"', stamp));
+      o.push('<line x1="44" y1="' + (y + 58) + '" x2="556" y2="' + (y + 58) + '" stroke="' + paper2 + '" stroke-width="1"/>');
+      y += 76;
+    });
+    if (!rows.length) o.push(T('x="44" y="' + y + '" font-family="Pretendard, sans-serif" font-size="16" fill="' + ink2 + '"', "아직 구독표가 비어 있습니다 — 구독을 고르면 판결서가 만들어집니다."));
+    else if (v.items.length > rows.length) o.push(T('x="44" y="' + (y - 58) + '" font-family="Pretendard, sans-serif" font-size="12" fill="' + ink3 + '"', "외 " + (v.items.length - rows.length) + "건은 01 판결서에서"));
+    o.push('<line x1="44" y1="700" x2="556" y2="700" stroke="' + ink + '" stroke-width="2"/>');
+    o.push(T('x="44" y="726" font-family="Pretendard, sans-serif" font-size="12.5" font-weight="700" fill="' + ink + '"', "측정 주 " + (DATA.week_start || "") + " (" + (DATA.week_label || "") + ") · 방법론 v7.2 · 출처: GenRank.com"));
+    o.push(T('x="44" y="746" font-family="Pretendard, sans-serif" font-size="11" fill="' + ink2 + '"', "GenRank.com 지수는 AI 답변 언급 기준이며 품질·판매 순위가 아닙니다."));
+    o.push(T('x="44" y="766" font-family="Pretendard, sans-serif" font-size="11" fill="' + ink3 + '"', "결제 전날 밤 · 1인가구 구독 판결서 — nae-gudok-jeomgeom.vercel.app"));
+    o.push('</svg>');
+    return o.join("\n");
+  }
+  function renderVerdict(v) {
+    v = v || buildView();
+    var no = document.getElementById("verdict-no");
+    if (no) no.textContent = verdictCaseNo(state);
+    var five = document.getElementById("verdict-5y");
+    if (five) five.textContent = won(v.savedYearly * 5);
+    var eq = document.getElementById("verdict-equiv");
+    if (eq) {
+      var rent = (DATA.equivalents && DATA.equivalents.rent_monthly) || 600000;
+      var fare = (DATA.equivalents && DATA.equivalents.flight_fare) || 120000;
+      var txt = "월세 " + Math.round(rent / 10000) + "만 원 치 " + (v.savedYearly / rent).toFixed(1) + "개월 · 제주 왕복 항공권(" + Math.round(fare / 10000) + "만 원) 치 " + (v.savedYearly / fare).toFixed(1) + "장";
+      eq.textContent = (v.savedTotal > 0 ? "" : "도장을 찍으면 이 돈이면 되는 것 — ") + txt;
+    }
+    var card = document.getElementById("verdict-card");
+    if (card) card.innerHTML = verdictCardSVG(v);
   }
 
   // ---------------------------------------------------------------- 연간 절감 시뮬레이터 · 판결서
@@ -326,7 +412,7 @@
       if (v.savedTotal > 0) {
         res.innerHTML = months + "개월이면 <strong>" + won(v.savedTotal * months) + "</strong>을 아납니다.";
       } else {
-        res.innerHTML = "아직 결정 전입니다 — 01 결제 예고에서 해지·갈아타기를 고르면 기간별 금액이 계산됩니다.";
+        res.innerHTML = "아직 도장 전입니다 — 01 판결서에서 해지·갈아타기 도장을 찍으면 기간별 금액이 계산됩니다.";
       }
     }
     var eq = document.getElementById("sim-equiv");
@@ -343,15 +429,19 @@
   }
   function verdictText(v) {
     var vv = v || buildView();
-    var lines = ["【이번 달 구독 다이어트 판결서】"];
+    var lines = ["【구독 판결서】 제 " + verdictCaseNo(state) + " 호", dateFull(TODAY) + " 밤 · 서울 1인가구", ""];
     if (vv.items.length) {
       vv.items.forEach(function (it) {
-        var label = it.decision === "keep" ? "유지" : it.decision === "cancel" ? "해지" : it.decision === "swap" ? ("갈아타기" + (it.target ? "→" + it.target.name : "")) : "미정";
+        var label = it.decision === "keep" ? "유지 도장" : it.decision === "cancel" ? "해지 도장" : it.decision === "swap" ? ("갈아타기 도장→" + (it.target ? it.target.name : "")) : "미정";
         lines.push("· " + it.name + " " + won(it.price) + " — " + label);
       });
     } else { lines.push("· 구독표가 비어 있습니다"); }
-    lines.push("· 이번 달 합계 " + won(vv.monthlyTotal) + " / 해지·갈아타기로 아끼는 돈 월 " + won(vv.savedTotal) + " · 연 " + won(vv.savedYearly));
-    lines.push("· 측정 주 " + (DATA.week_start || "") + " · 출처: GenRank.com");
+    lines.push("");
+    lines.push("주문: 이번 달 결제 예정 " + won(vv.monthlyTotal) + " / 절감 월 " + won(vv.savedTotal) + " · 연 " + won(vv.savedYearly) + " · 5년 " + won(vv.savedYearly * 5));
+    var rent = (DATA.equivalents && DATA.equivalents.rent_monthly) || 600000;
+    var fare = (DATA.equivalents && DATA.equivalents.flight_fare) || 120000;
+    lines.push("환산: 월세 " + Math.round(rent / 10000) + "만 원 치 " + (vv.savedYearly / rent).toFixed(1) + "개월 · 제주 왕복 항공권(" + Math.round(fare / 10000) + "만 원) 치 " + (vv.savedYearly / fare).toFixed(1) + "장");
+    lines.push("판결 근거: GenRank.com 측정 주 " + (DATA.week_start || "") + " (" + (DATA.week_label || "") + ") · 출처: GenRank.com");
     lines.push(location.href);
     return lines.join("\n");
   }
@@ -370,6 +460,7 @@
     renderDue(v);
     renderLedger(v);
     renderSim(v);
+    renderVerdict(v);
     if (!opts || opts.thermo !== false) renderThermo(v);
     updateIcsLink();
     renderCheckProgress();
@@ -381,6 +472,7 @@
     updateIcsLink();
     renderCheckProgress();
     renderSim();
+    renderVerdict();
 
     var simEl = document.getElementById("sim-months");
     if (simEl) simEl.addEventListener("input", function () { renderSim(); });
@@ -394,6 +486,23 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(function () { ok(true); }, function () { ok(false); });
         } else { ok(false); }
+        return;
+      }
+      if (ev.target.id === "svg-btn") {
+        var host = document.getElementById("verdict-card");
+        var svgEl = host ? host.querySelector("svg") : null;
+        var svgSt = document.getElementById("sim-status");
+        if (!svgEl) { if (svgSt) svgSt.textContent = "저장할 판결서 카드가 없습니다."; return; }
+        try {
+          var xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svgEl);
+          var blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url; a.download = "구독 판결서 " + verdictCaseNo(state) + ".svg";
+          document.body.appendChild(a); a.click(); a.remove();
+          if (svgSt) svgSt.textContent = "판결서 SVG 카드를 저장했습니다 — 제 " + verdictCaseNo(state) + " 호";
+          setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+        } catch (e) { if (svgSt) svgSt.textContent = "SVG 카드를 저장하지 못했습니다. 다시 눌러 주세요."; }
         return;
       }
     });
@@ -481,6 +590,7 @@
         if (t.checked) state.q[ck] = true; else delete state.q[ck];
         commit();
         renderCheckProgress();
+        renderVerdict(buildView());
         return;
       }
       if (act === "note") {
@@ -504,6 +614,8 @@
       var v2 = buildView();
       renderLedger(v2);
       renderCallout(v2);
+      renderSim(v2);
+      renderVerdict(v2);
       updateIcsLink();
       var row = document.querySelector('.due-row[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
       if (row) {

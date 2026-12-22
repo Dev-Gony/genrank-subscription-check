@@ -134,9 +134,10 @@ def test_home_ssr_content(client):
     r = client.get("/")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
-    for needle in ["오늘 밤의 결제 예고", "내 구독표", "이번 주 AI 6곳의 호명", "결제 전 10분 체크리스트",
+    for needle in ["구독 판결서", "오늘 밤 도장 찍을 결제 예고", "내 구독표", "부속서 E — 구독별 호명 기록", "결제 전 10분 체크리스트",
                    "출처: GenRank.com", "측정 주 2026-12-20", "2026-52주", "넷플릭스", "71,980원",
-                   "유튜브 프리미엄과 멜론이 겹칩니다", "calendar.ics?p="]:
+                   "유튜브 프리미엄과 멜론이 겹칩니다", "calendar.ics?p=", "주문 (主文)", "5년 누적 절감액",
+                   "유지 도장", "해지 도장", "갈아타기 도장", "verdict-no", "verdict-card-svg"]:
         assert needle in html, needle
     assert '<meta name="description"' in html
     assert 'rel="canonical"' in html
@@ -144,6 +145,10 @@ def test_home_ssr_content(client):
     assert 'application/ld+json' in html
     assert "noindex" not in html.lower()
     assert "grk_" not in html
+    # 첫 화면 주인공은 판결서 — 예전 히어로의 순위 요약(7/29 · 193배 · 0↔79%)은 첫 화면에서 빠지고 부속서에만 있다
+    assert "hero-findings" not in html
+    hero = html.split('id="verdict"')[1].split("</section>")[0]
+    assert "193배" not in hero and "0% ↔ 79%" not in hero
 
 
 def test_home_with_encoded_plan_personalizes(client):
@@ -172,7 +177,7 @@ def test_sub_page(client):
                    "답변에 인용된 출처", "ChatGPT", "네이버 AI 브리핑", "Claude", "Gemini",
                    "https://www.genrank.com/ko-kr/e/", "131", "168"]:
         assert needle in html, needle
-    assert "넷플릭스 구독 점검" in html
+    assert "넷플릭스 구독 판결" in html
     assert "og-sub-netflix.png" in html
 
 
@@ -349,9 +354,10 @@ def test_home_first_html_has_genrank_deep_links(client):
     assert "측정 주 2026-12-20" in html and "출처: GenRank.com" in html
 
 
-def test_home_first_html_has_hidden_insights(client):
+def test_home_first_html_has_appendix_insights(client):
     html = client.get("/").get_data(as_text=True)
-    for needle in ["오늘의 발견", "질문을 바꾸면 1위가 바뀐다", "7</span><span class=\"big-sep\">/</span><span class=\"big-sub\">29",
+    for needle in ["판결 근거 부속서", "Exhibit A", "Exhibit B", "Exhibit C", "Exhibit D", "질문을 바꾸면 1위가 바뀐다",
+                   "7</span><span class=\"big-sep\">/</span><span class=\"big-sub\">29",
                    "193배", "가장 비싼 구독이 가장 조용하다", "1,000원당 8.52%p", "1,000원당 0.04%p",
                    "0% ↔ 79%", "Claude 19/24(79%)", "ChatGPT 0/24(0%)", "238,560원",
                    "유튜브 프리미엄(14,900원)에 YouTube Music Premium(11,990원)이 포함됩니다",
@@ -364,12 +370,46 @@ def test_home_first_html_has_hidden_insights(client):
 def test_home_inline_css_and_screenshots(client):
     html = client.get("/").get_data(as_text=True)
     assert '<style id="app-css"' in html
-    assert "--paper: #F3EEE4" in html and "#C63B1D" in html
+    assert "--paper: #F3EEE4" in html and "--accent: #BD3418" in html
     assert "/static/img/shots/home-mobile-top.png" in html
     assert "/static/img/shots/home-desktop-top.png" in html
     # 흔한 AI 디자인 금지 요소 없음
     assert "linear-gradient" not in html.split("</style>")[0]
     assert "backdrop-filter" not in html
+    # 디자인 실측표(텍스트 근거)가 첫 HTML에 들어 있다
+    for needle in ["디자인 사양 실측표", "scrollWidth 390 = innerWidth 390", "WCAG", "15.44:1", "4.95:1",
+                   "타이포 위계", "터치 타깃", "44px"]:
+        assert needle in html, needle
+
+
+def test_verdict_case_no_changes_with_stamp():
+    from genrank.edition import verdict_case_no
+    a = seed_plan()
+    b = seed_plan()
+    b["s"][0]["v"] = "cancel"
+    c = seed_plan()
+    c["s"][0]["v"] = "cancel"
+    d = date(2026, 12, 22)
+    assert verdict_case_no(a, d) == verdict_case_no(seed_plan(), d)
+    assert verdict_case_no(b, d) == verdict_case_no(c, d)
+    assert verdict_case_no(a, d) != verdict_case_no(b, d)
+    assert verdict_case_no(a, d).startswith("2026-1222-")
+
+
+def test_verdict_svg_and_equivalents_render_in_first_html(client):
+    html = client.get("/").get_data(as_text=True)
+    assert re.search(r'제 <strong id="verdict-no">\d{4}-\d{4}-[0-9A-F]{4}</strong> 호', html)
+    assert html.count('id="verdict-card-svg"') == 1
+    assert "월세 60만 원 치" in html and "제주 왕복 항공권(12만 원) 치" in html
+    plan = seed_plan()
+    plan["s"][0]["v"] = "cancel"
+    html2 = client.get(_p(plan)).get_data(as_text=True)
+    assert "5년 누적 절감액</dt><dd id=\"verdict-5y\">810,000원</dd>" in html2
+    assert "월세 60만 원 치 0.3개월" in html2
+    assert "verdict-no\">" in html2
+    m1 = re.search(r'id="verdict-no">([^<]+)<', html).group(1)
+    m2 = re.search(r'id="verdict-no">([^<]+)<', html2).group(1)
+    assert m1 != m2
 
 
 def test_demo_states(client):

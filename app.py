@@ -1,10 +1,10 @@
-"""내 구독 점검 — Flask 앱 (서버 렌더링, 모바일 우선).
+"""구독 판결서 — Flask 앱 (서버 렌더링, 모바일 우선).
 
 화면은 모두 첫 HTML에 내용이 들어간다(SSR). 개인 구독표(결제일·요금·결정)는
 URL의 `p` 파라미터(또는 브라우저 localStorage)로만 다뤄 서버에 저장하지 않는다.
 
 라우트
-  GET /                    오늘 밤의 점검 (내 구독표 · 결제 예고 · AI 6곳 언급)
+  GET /                    결제 전날 밤 — 1인가구 구독 판결서 (도장·사건번호·절감액·.ics·SVG 카드)
   GET /s/                  구독 16종 찾아보기
   GET /s/<key>/            구독 상세 (AI별 언급, 순위 변화, 대안, 질문, 인용 출처)
   GET /c/                  카테고리 목록
@@ -33,11 +33,12 @@ from genrank.config import (APP_NAME, APP_TAGLINE, ATTRIBUTION, BASE_DIR, CATEGO
                             GROUPS, MODEL_SHORT, PRESET_BY_ENTITY, PRESET_BY_KEY, PRESETS, RANK_DISCLAIMER,
                             SEED_PLAN, SUB_CHECKS, Settings)
 from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full_ko, date_ko, decode_plan,
-                             delta_label, encode_plan, josa, pct, seed_plan, trend_svg, won)
+                             delta_label, encode_plan, josa, pct, seed_plan, trend_svg, verdict_card_svg,
+                             verdict_case_no, verdict_equivalents, won)
 from genrank.insights import Insights
 from genrank.weekly import load_cached_edition, refresh_if_newer
 
-BUILD_VERSION = "2.0.0"
+BUILD_VERSION = "3.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
 
@@ -178,6 +179,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         return {
             "week_start": edition.week_start, "week_label": edition.week_label,
             "attribution": ATTRIBUTION, "seed": is_seed, "today": _today().isoformat(),
+            "today_label": date_full_ko(_today()) + " 밤",
+            "equivalents": {"rent_monthly": 600000, "flight_fare": 120000},
             "presets": presets_data, "plan": plan,
             "checklist": CHECKLIST, "sub_checks": SUB_CHECKS,
         }
@@ -196,14 +199,17 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         view = build_plan_view(edition, plan, today)
         encoded = encode_plan(plan)
         client = _client_data(plan, is_seed)
-        title = "내 구독 점검 — 결제일 전날 밤 10분, 내일 빠져나갈 구독료 정리"
-        desc = ("결제일과 쓰는 구독을 넣으면 GenRank.com 이번 주 측정으로 AI 6곳이 그 서비스를 얼마나 자주 "
-                "답에 넣는지·지난주 대비 순위·대신 부르는 서비스를 보여 주고, 유지·해지·갈아타기 결정과 "
-                "결제일 캘린더(.ics)까지 한 화면에 정리합니다. 측정 주 "
-                f"{edition.week_start} · 출처: GenRank.com")
+        title = "구독 판결서 — 결제 전날 밤, 1인가구 구독 유지·해지 판결"
+        desc = ("결제일과 쓰는 구독을 넣고 오늘 밤 유지 도장·해지 도장·갈아타기 도장을 찍으면 "
+                "즉석 판결서 번호, 연·5년 누적 절감액(월세·항공권 환산), 해지 D-day 캘린더(.ics), "
+                "공유용 판결서 SVG 카드가 실시간으로 만들어집니다. 판결 근거는 GenRank.com "
+                f"{edition.week_start} 주차 측정값(질문 반전·1,000원당 호명·AI 격차·숨은 중복)이며 출처: GenRank.com.")
+        verdict_no = verdict_case_no(plan, today)
+        verdict_svg = verdict_card_svg(view, case_no=verdict_no, today=today, week_start=edition.week_start,
+                                       week_label=edition.week_label, methodology_version=edition.methodology_version)
         jsonld = {
             "@context": "https://schema.org", "@type": "WebApplication",
-            "name": APP_NAME, "alternateName": "결제일 전날 밤 10분",
+            "name": APP_NAME, "alternateName": "결제 전날 밤 · 1인가구 구독 판결서",
             "url": request.url_root.rstrip("/") + "/",
             "applicationCategory": "FinanceApplication", "operatingSystem": "Web",
             "inLanguage": "ko-KR",
@@ -227,9 +233,11 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 })
             picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
         findings = insights.data()
+        equiv = verdict_equivalents(view["saved_yearly"])
         return render_template(
             "home.html", page="home", plan=plan, plan_view=view, plan_token=encoded, is_seed=is_seed,
             client_data=client, picker_groups=picker_groups, findings=findings,
+            verdict_no=verdict_no, verdict_svg=verdict_svg, equiv=equiv,
             meta=_meta(title, desc, "og-home.png", "/", jsonld),
         )
 
@@ -259,7 +267,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         preset = PRESET_BY_KEY[key]
         p = ins["primary"]
         rank_txt = f"{p['name']} {p['rank']}위" if p["rank"] else p["name"]
-        title = f"{ins['name']} 구독 점검 — {rank_txt} · AI 6곳 중 {ins['matrix']['mentioned_by']}곳 언급 | {APP_NAME}"
+        title = f"{ins['name']} 구독 판결 — {rank_txt} · AI 6곳 중 {ins['matrix']['mentioned_by']}곳 언급 | {APP_NAME}"
         desc = (f"{josa(ins['name'], 'eul')} 지금 끊을지 보기 전에: GenRank.com {edition.week_start} 주차 측정에서 "
                 f"AI 6곳 중 {ins['matrix']['mentioned_by']}곳이 최근 4주 답변에 넣었습니다(언급률 {pct(ins['matrix']['rate'])}). "
                 f"함께 불린 대안: {', '.join(a['name'] for a in ins['alt_presets'][:3]) or '—'}.")
@@ -325,9 +333,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     @app.get("/how/")
     def how():
         title = f"방법·출처·API — {APP_NAME}"
-        desc = ("내 구독 점검은 GenRank.com API v2의 주간 측정값(측정 주 "
+        desc = ("구독 판결서는 GenRank.com API v2의 주간 측정값(측정 주 "
                 f"{edition.week_start}, 방법론 v{edition.methodology_version})을 서버에서 읽어 씁니다. 쓰는 API 경로, "
-                "계산 방식, 개인정보 처리, 만든 사람을 밝힙니다.")
+                "판결서 계산 방식, 개인정보 처리, 만든 사람을 밝힙니다.")
         stats = {
             "presets": len(PRESETS), "categories": len(CATEGORIES), "questions": len(edition.questions),
             "models": len(edition.models), "generated_at": edition.generated_at,
@@ -386,7 +394,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 out["live_error"] = exc.message
             except Exception:
                 out["live_error"] = "GenRank.com API에 연결하지 못했어요."
-        out["refresh_policy"] = "매주 일요일 04:00 KST GitHub Actions 또는 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 새 측정을 받아 에디션을 다시 만듭니다."
+        out["refresh_policy"] = "매주 일요일 새 측정이 올라오면 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 GenRank.com API에서 다시 받아 에디션을 다시 만듭니다."
         out["weekly_refresh"] = {"cron_endpoint": "/api/cron/weekly-edition", "vercel_cron": "0 19 * * * (UTC) = 매일 04:00 KST",
                                   "method": "GET /runs 로 최신 완료 주를 보고, 새 주면 같은 API 경로로 다시 받아 갱신"}
         resp = make_response(jsonify(out))

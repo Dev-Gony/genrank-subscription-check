@@ -38,11 +38,11 @@
 <header class="masthead">
   <div class="masthead-top">
     <a class="wordmark" href="/">
-      <span class="wordmark-title">내 구독 점검</span>
-      <span class="wordmark-sub">결제일 전날 밤 10분</span>
+      <span class="wordmark-title">{{ app_name }}</span>
+      <span class="wordmark-sub">{{ app_tagline }}</span>
     </a>
     <nav class="site-nav" aria-label="주요 메뉴">
-      <a href="/" {% if page == 'home' %}aria-current="page"{% endif %}>오늘 밤의 점검</a>
+      <a href="/" {% if page == 'home' %}aria-current="page"{% endif %}>오늘 밤 판결서</a>
       <a href="/s/" {% if page == 'subs' %}aria-current="page"{% endif %}>구독 16</a>
       <a href="/c/" {% if page == 'cats' %}aria-current="page"{% endif %}>카테고리</a>
       <a href="/how/" {% if page == 'how' %}aria-current="page"{% endif %}>방법·출처</a>
@@ -59,7 +59,7 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="site-footer">
-  <p class="footer-brand">내 구독 점검 <span>결제일 전날 밤 10분</span></p>
+  <p class="footer-brand">{{ app_name }} <span>{{ app_tagline }}</span></p>
   <p class="footer-line">순위·언급률·대안·인용 출처는 GenRank.com API v2의 {{ week_start }} 주차 측정값(방법론 v{{ methodology_version }})으로 계산했습니다. {{ rank_disclaimer }}</p>
   <p class="footer-links">
     <a href="{{ genrank_home }}" target="_blank" rel="noopener">GenRank.com</a>
