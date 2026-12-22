@@ -27,7 +27,7 @@
 | 저장 CTA · 배지 | ‘내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기’(50px) · ‘.ics 알림 받기’(46px) · 저장 후 배지 ‘이 브라우저에 저장됨 · 시각’ | 같은 CTA 한 줄 · 계산서 최상단 |
 | 흔한 AI 디자인 금지 6종 | 보라/파랑 그라데이션 0 · 이모지 아이콘 0 · 한쪽 색 띠 카드 0 · 비슷한 카드·숫자 상자 격자 0 · 빛나는 유리 상자 0 · 빈말 문구 0 — 괘선(1~3px)과 활자만 | 동일 |
 
-> **v6 (2026-12-22)** — v5.1(63.7/80)의 감점 3곳을 직격했습니다. ① **핵심 결과의 출처**: `genrank/bundles.py` DP 최적화 solver의 목적함수에 GenRank.com API v2 주간 응답의 **mention_rate · per_1000won · model_consensus · rank_delta**를 직접 넣었습니다(`최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]`). 슬라이더 **절약 우선(w=0%) ↔ AI 추천 균형(w=50%) ↔ AI 신뢰 우선(w=100%)**를 움직이면 GenRank 수치가 실제로 최적 조합을 바꿉니다 — 예시 구독표: w=0% **LG U+ 유독 더블 스트리밍 연간권(24,400원·경로 언급 0답변)** 67,980원 → w=50% **네이버 멤버십 + 넷플릭스 스탠다드 업그레이드(11,400원·‘네이버 플러스’ 5답변) + 유튜브 프리미엄(14,900원·4답변)** 69,880원(+1,900원/월, 가중 목적값 54,219원). 수식·상품별 API 입력값·세 모드 비교표를 계산서 안에 그대로 표시합니다. ② **다시 찾아올 이유**: 계산서 최상단에 「**내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기**」 1차 CTA + `.ics` 알림 + **이 브라우저 저장 상태 배지**(localStorage `gudok-bundle-v6`, 다음 방문 시 자동 복원, 슬라이더 가중치까지 저장). ③ **디자인·모바일 완성도**: 위 실측표를 README 맨 위·첫 HTML 08표·제출 설명란에 그대로 기재, 390px GenRank 표를 1열 블록으로 접어 가로 넘침 0px, 최신 390/1280 캡처 갱신. 첫 HTML GenRank.com 링크 **229개**, pytest **41개 통과**, 빌드 6.0.0.
+> **v6 (2026-12-22)** — v5.1(63.7/80)의 감점 3곳을 직격했습니다. ① **핵심 결과의 출처**: `genrank/bundles.py` DP 최적화 solver의 목적함수에 GenRank.com API v2 주간 응답의 **mention_rate · per_1000won · model_consensus · rank_delta**를 직접 넣었습니다(`최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]`). 슬라이더 **절약 우선(w=0%) ↔ AI 추천 균형(w=50%) ↔ AI 신뢰 우선(w=100%)**를 움직이면 GenRank 수치가 실제로 최적 조합을 바꿉니다 — 예시 구독표: w=0% **LG U+ 유독 더블 스트리밍 연간권(24,400원·경로 언급 0답변)** 67,980원 → w=50% **네이버 멤버십 + 넷플릭스 스탠다드 업그레이드(11,400원·‘네이버 플러스’ 5답변) + 유튜브 프리미엄(14,900원·4답변)** 69,880원(+1,900원/월, 가중 목적값 54,219원). 수식·상품별 API 입력값·세 모드 비교표를 계산서 안에 그대로 표시합니다. ② **다시 찾아올 이유**: 계산서 최상단에 「**내 구독 저장하고 12월 24일 (목) 밤 10시 다시 열기**」 1차 CTA + `.ics` 알림 + **이 브라우저 저장 상태 배지**(localStorage `gudok-bundle-v6`, 다음 방문 시 자동 복원, 슬라이더 가중치까지 저장). ③ **디자인·모바일 완성도**: 위 실측표를 README 맨 위·첫 HTML 08표·제출 설명란에 그대로 기재, 390px GenRank 표를 1열 블록으로 접어 가로 넘침 0px, 최신 390/1280 캡처 갱신. 첫 HTML GenRank.com 링크 **229개**, pytest **42개 통과**, 빌드 6.0.0.
 
 ## 빠른 시작 (Quick Start) — 복사해서 3줄
 ```bash
@@ -166,7 +166,7 @@ v4(66.7 / 80)의 감점은 **독창성 3.9**(“AI 언급률·순위·호명 리
 ```bash
 pip install -r requirements.txt
 python3 app.py                       # http://127.0.0.1:5000 (키 없이 스냅샷 동작)
-python3 -m pytest -q tests/          # 41 passed
+python3 -m pytest -q tests/          # 42 passed
 LD_LIBRARY_PATH=… python3 scripts/v6_check.py   # 390/1280 스크린샷 + 넘침·터치타깃·상호작용 실측 → screenshots/v6_report.json
 python3 scripts/fetch_edition.py     # (선택) GENRANK_API_KEY로 새 측정 주 스냅샷 받기
 ```
@@ -183,7 +183,7 @@ python3 scripts/fetch_edition.py     # (선택) GENRANK_API_KEY로 새 측정 �
 - API 키는 서버 환경변수에서만 읽음. `tests/test_app.py::test_api_key_never_leaks_into_pages`가 모든 주요 페이지 HTML에 `grk_`가 없는지 검사.
 - GenRank.com이 느리거나 실패해도 저장 스냅샷 + 공식 요금표로 계산 계속, 상태 줄에 이유 표시.
 - 고른 구독 0개(빈 결과)·잘못된 쿼리·없는 주소(404)·서버 오류(500) 처리. 쿼리의 알 수 없는 값은 무시(테스트 `test_xss_name_is_escaped`).
-- `tests/`: **41개 통과** — 스냅샷·인사이트 계산, 정확 조합 탐색(예시 조합 67,980 / 광고형 62,380 / 3 PACK 21,500 / Apple One 14,900 / 배타 그룹 / 약정 제외 / VIP), 공식 요금표 21종 출처, 교차표(174답변·296엔티티·유독 0회·11/12), AI 1위 비교, 해지 순서(유튜브 프리미엄 선행 해지), `.ics`·SVG·영수증, 데모 3종, `last_checked`, 링크 190+, 메타·OG, 키 비노출, 디자인 실측표 텍스트 + **v6: genrank_signals(언급률 78%·per_1000won 5.78·model_consensus 1.0·rank_delta -3→momentum 0.8·경로 언급 5답변/0답변), 목적함수로 최적 조합 변화(67,980→69,880·광고형 62,380→63,380), 세 모드 비교, 슬라이더·모드 링크·저장 CTA·배지·ai 파라미터 처리**.
+- `tests/`: **42개 통과** — 스냅샷·인사이트 계산, 정확 조합 탐색(예시 조합 67,980 / 광고형 62,380 / 3 PACK 21,500 / Apple One 14,900 / 배타 그룹 / 약정 제외 / VIP), 공식 요금표 21종 출처, 교차표(174답변·296엔티티·유독 0회·11/12), AI 1위 비교, 해지 순서(유튜브 프리미엄 선행 해지), `.ics`·SVG·영수증, 데모 3종, `last_checked`, 링크 190+, 메타·OG, 키 비노출, 디자인 실측표 텍스트 + **v6: genrank_signals(언급률 78%·per_1000won 5.78·model_consensus 1.0·rank_delta -3→momentum 0.8·경로 언급 5답변/0답변), 목적함수로 최적 조합 변화(67,980→69,880·광고형 62,380→63,380), 세 모드 비교, 슬라이더·모드 링크·저장 CTA·배지·ai 파라미터 처리, Vercel __p 래퍼의 반복 쿼리(need=…) 보존**.
 
 ## 8. 개인정보
 - 로그인·회원가입 없음. 이름·전화번호·이메일·카드 정보를 받지 않음.
@@ -223,7 +223,7 @@ entry_a/
 ├─ scripts/
 │  ├─ v6_check.py              ★ Playwright 390/1280 캡처·실측·상호작용 → screenshots/v6_report.json
 │  ├─ fetch_edition.py · verify_genrank_links.py · make_og.py · subset_fonts.py · deploy_vercel.py
-└─ tests/test_app.py           pytest 41개
+└─ tests/test_app.py           pytest 42개
 ```
 
 ## 11. 만든 사람 메모
