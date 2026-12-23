@@ -1,76 +1,59 @@
 {% extends "base.html" %}
 {% block content %}
-<header class="v7-page-head">
-  <p class="kicker">주간 기록 · GenRank.com {{ hw.week_start }} 주차 ({{ hw.week_label }}) · 방법론 v{{ hw.methodology_version }}</p>
-  <h1>이번 주 다녀온 기록 — <strong>확인 요청 {{ hw.request.responses }}편</strong>, <strong>다른 가격 {{ hw.prices.diff }}건</strong></h1>
-  <p class="lede">GenRank.com이 매주 발표하는 구독 관련 {{ hw.total_questions }}문항 × AI {{ edition.models|length }}곳 = {{ hw.total_responses }}답변을 원문 그대로 읽고, AI가 ‘직접 확인하세요’라고 남긴 문장과 가격 숫자를 공식 요금표와 대조한 기록입니다. 스냅샷 생성 {{ hw.generated_at[:16].replace('T', ' ') }} KST.</p>
-</header>
-
-{% if fourk and fourk.totals %}
-<section class="sheet" id="weekly-4k" aria-labelledby="w4k-title">
-  <div class="sheet-head"><span class="num">00</span><h2 id="w4k-title">이번 주 AI가 새로 4K를 내세운 서비스 — 「보이는 만큼만」 4K 주간 집계</h2><span class="sheet-note">{{ fourk.range.from }} ~ {{ fourk.range.to }} · {{ fourk.range.weeks }}주 · 영상 스트리밍 질문 7개</span></div>
+<section class="page" id="weekly">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">주간</span></nav>
+  <p class="kicker">주간 4K 기록 — GenRank.com 응답 원문 직접 집계</p>
+  <h1>이번 주 AI가 새로 4K를 내세운 서비스</h1>
   <p class="lede">측정 주 <strong>{{ fourk.weekly.latest_week }}</strong> · 지난주 {{ fourk.weekly.previous_week }} 대비 —
-    {% if fourk.weekly.new_services %}새로 4K를 내세운 서비스: <strong>{{ fourk.weekly.new_services|join(' · ') }}</strong>{% else %}새로 4K를 내세운 서비스 없음{% endif %}{% if fourk.weekly.dropped_services %} · 빠진 서비스: {{ fourk.weekly.dropped_services|join(' · ') }}{% endif %}.</p>
-  <p class="lede">최근 {{ fourk.range.weeks }}주 합계: AI 답 <strong>{{ fourk.totals.responses }}편</strong> 중 4K 언급 <strong>{{ fourk.totals.hits }}편</strong>, 4K를 장점으로 {{ fourk.totals.feature }}편, 어떤 화면으로 보는지 묻거나 조건으로 단 답 <strong>{{ fourk.totals.device }}편</strong>.</p>
-  <div class="table-scroll">
-    <table class="spec-table v8-week-table">
-      <caption>주간 변화 — 영상 스트리밍 질문 7개 × AI 6곳 응답 원문에서 직접 집계</caption>
-      <thead><tr><th scope="col">측정 주</th><th scope="col">답변</th><th scope="col">4K 언급</th><th scope="col">기기 조건</th><th scope="col">4K를 내세운 서비스</th></tr></thead>
-      <tbody>
-        {% for w in week_rows %}
-        <tr{% if w.week == fourk.weekly.latest_week %} class="is-latest"{% endif %}><th scope="row">{{ w.week }}</th><td>{{ w.responses }}</td><td>{{ w.hits }}</td><td>{{ w.device }}</td><td>{{ w.services|join(' · ') or '—' }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    {% if fourk.weekly.new_services %}새로 <strong>{{ fourk.weekly.new_services|join(' · ') }}</strong>{% else %}새로 4K를 내세운 서비스 없음{% endif %}{% if fourk.weekly.dropped_services %} · 빠진 서비스 <strong>{{ fourk.weekly.dropped_services|join(' · ') }}</strong>{% endif %}.</p>
+
+  <div class="pixels">
+    <p class="pixels-big">이번 주 {{ fourk.weekly.latest_counts.responses }}답변 중 4K 언급 <strong>{{ fourk.weekly.latest_counts.hits }}편</strong> · 기기 조건 {{ fourk.weekly.latest_counts.device }}편</p>
+    <p class="pixels-sub">지난주({{ fourk.weekly.previous_week }})는 4K 언급 {{ fourk.weekly.previous_counts.hits }}편 · 기기 조건 {{ fourk.weekly.previous_counts.device }}편 · 답변 {{ fourk.weekly.previous_counts.responses }}편</p>
+    <p class="pixels-note">숫자는 모두 GenRank.com API 응답 원문의 <code>response_text</code>에서 규칙으로 센 값입니다. AI 추천 지수는 언급 기준이며 제품 품질·판매 순위가 아닙니다.</p>
   </div>
-  <p class="more-link"><a href="/">「보이는 만큼만」 다섯 판 풀어 보기 →</a> · <a href="/api/fourk">/api/fourk</a></p>
-</section>
-{% endif %}
 
-<section class="sheet" id="weekly-numbers" aria-labelledby="wn-title">
-  <div class="sheet-head"><span class="num">01</span><h2 id="wn-title">이번 주 숫자</h2><span class="sheet-note">{{ hw.week_range }}</span></div>
-  <dl class="v7-stats v7-stats-wide">
-    <div><dt>확인 요청 답변</dt><dd>{{ hw.request.responses }}<span class="unit">편</span></dd><dd class="sub">{{ hw.request.sentences }}문장 · 공식 홈페이지·공식 사이트까지 넓히면 {{ hw.request.broad_official_responses }}편</dd></div>
-    <div><dt>공식가와 다른 가격</dt><dd>{{ hw.prices.diff }}<span class="unit">건</span></dd><dd class="sub">뚜렷 {{ hw.prices.diff_confirmed }} · 경계 {{ hw.prices.diff_boundary }}</dd></div>
-    <div><dt>가격 언급 대조</dt><dd>{{ hw.prices.claims }}<span class="unit">건</span></dd><dd class="sub">맞음 {{ hw.prices.match }} · 확인 불가 {{ hw.prices.unknown }}</dd></div>
-    <div><dt>해지 경로 안내</dt><dd>{{ hw.cancel_path.responses }}<span class="unit">편</span></dd><dd class="sub">{{ hw.cancel_path.share }}% — 나머지는 해지 방법을 말하지 않음</dd></div>
-  </dl>
-
-  <h3 class="explore-sub">확인 요청 문장 종류</h3>
+  <h2 class="sec-title">9주 기록 — 영상 스트리밍 질문 7개 × AI 6곳</h2>
   <div class="table-scroll">
-    <table class="spec-table">
-      <thead><tr><th scope="col">문구</th><th scope="col">답변 수</th><th scope="col">문장 수</th></tr></thead>
+    <table class="spec" id="weekly-table">
+      <caption>{{ fourk.range.from }} ~ {{ fourk.range.to }} ({{ fourk.range.weeks }}주) · 영상 스트리밍 질문 7개 · AI {{ models|length }}곳</caption>
+      <thead><tr><th scope="col">측정 주</th><th scope="col">답변</th><th scope="col">4K 언급</th><th scope="col">장점 서술</th><th scope="col">기기 조건</th><th scope="col">4K를 내세운 서비스 (답변 수)</th></tr></thead>
       <tbody>
-        {% for k in hw.request.by_kind %}
-        <tr><th scope="row">‘{{ k.kind }}’</th><td>{{ k.responses }}편</td><td>{{ k.sentences }}문장</td></tr>
+        {% for wr in week_rows %}
+        <tr{% if wr.week == fourk.weekly.latest_week %} class="is-latest"{% endif %}>
+          <th scope="row">{{ wr.week }}</th><td>{{ wr.responses }}</td><td>{{ wr.hits }}</td><td>{{ wr.feature }}</td><td>{{ wr.device }}</td>
+          <td>{{ wr.services|join(' · ') or '—' }}</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 
-  <h3 class="explore-sub">어느 AI가 가장 자주 ‘확인하세요’라고 떠넘기는가</h3>
+  <h2 class="sec-title">서비스별 — 9주 동안 4K 문장에 남은 주 수</h2>
   <div class="table-scroll">
-    <table class="spec-table">
-      <thead><tr><th scope="col">AI</th><th scope="col">확인 요청이 있던 답변</th><th scope="col">GenRank.com</th></tr></thead>
+    <table class="spec">
+      <thead><tr><th scope="col">서비스</th><th scope="col">4K 문장 남은 주</th><th scope="col">이번 주</th><th scope="col">4K 웃돈(월)</th><th scope="col">공식 고객센터 — 휴대폰 4K</th><th scope="col">출처 질문</th></tr></thead>
       <tbody>
-        {% for m in hw.request.models %}
-        <tr><th scope="row">{{ m.short }}</th><td>{{ m.responses }}편</td><td><a href="{{ genrank_home }}/q" target="_blank" rel="noopener">GenRank.com 측정 응답 ↗</a></td></tr>
+        {% for s in services %}
+        <tr>
+          <th scope="row"><a href="/s/{{ s.key }}/">{{ s.name }}</a></th><td>{{ s.weeks }}주 / {{ fourk.range.weeks }}주</td>
+          <td>{% if s.name in fourk.weekly.latest_services %}● 있음{% else %}— 없음{% endif %}</td>
+          <td>{{ s.diff|won }}</td><td>{{ s.mobile_4k_label }}</td>
+          <td><a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="callout-big">가장 자주 떠넘긴 AI는 <strong>{{ hw.request.top_model.short }} {{ hw.request.top_model.responses }}편</strong> — 이번 주 AI 심사위원 6명 중 한 명이 매일 쓰는 문장입니다.</p>
-</section>
 
-<section class="sheet" id="weekly-refresh" aria-labelledby="wr-title">
-  <div class="sheet-head"><span class="num">02</span><h2 id="wr-title">매주 다시 다녀옵니다 — 주간 자동 갱신</h2><span class="sheet-note">Vercel Cron · 매일 04:00 KST 확인</span></div>
-  <p>Vercel Cron이 매일 <strong>04:00 KST</strong>(19:00 UTC) <code>/api/cron/weekly-edition</code>을 호출해 GenRank.com 최신 완료 주를 확인하고, 새 주차가 올라오면 같은 API 경로로 응답 원문을 다시 받아 숙제 카드·확인 요청 문장·가격 대조를 <strong>자동으로 다시 계산</strong>합니다.</p>
-  <ul class="v7-log">
-    <li>스냅샷 주차: <strong>{{ hw.week_start }}</strong> ({{ hw.week_label }}) · 생성 {{ hw.generated_at[:16].replace('T', ' ') }} KST</li>
-    <li>GenRank.com 최신 완료 주차 확인: {% if last_checked_week %}<strong>{{ last_checked_week }}</strong>{% else %}키 없음 — 스냅샷으로 동작{% endif %}{% if last_checked %} · {{ last_checked[:16].replace('T', ' ') }} KST{% endif %}</li>
-    <li>마지막 Cron 확인: {{ cron_last_checked or '기록 없음(다음 04:00 KST에 기록)' }}</li>
-    <li>상태 API: <a href="/api/edition-status">/api/edition-status</a> (숙제 수치·갱신 정책 포함) · <a href="/sitemap.xml">/sitemap.xml</a> · <a href="/robots.txt">/robots.txt</a></li>
-  </ul>
-  <p class="fineprint">공식 요금표 확인일 {{ checked_day }} · 출처: GenRank.com (측정 주 {{ hw.week_start }} · 방법론 v{{ hw.methodology_version }}). 이전 주차 스냅샷은 저장되어 있지 않아 ‘지난주 대비’ 숫자는 표시하지 않습니다.</p>
+  <p class="foot-links"><a href="/facts/4">숨은 사실 #4 — 9주 내내 남은 서비스 →</a> · <a href="/facts/3">숨은 사실 #3 →</a> · <a href="/api/fourk">/api/fourk</a> · <a href="/how/">방법·출처 →</a></p>
+
+  <section class="sheet" id="weekly-refresh">
+    <h2>갱신 상태 — 정직하게 적습니다</h2>
+    <p class="fine"><strong>저장 스냅샷:</strong> fourk.json 생성 {{ fourk.generated_at }} · 측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }}.</p>
+    <p class="fine"><strong>Vercel Cron:</strong> <code>0 19 * * *</code>(UTC) = 매일 04:00 KST → <code>/api/cron/weekly-edition</code>. 마지막 확인 {{ cron_last_checked or '아직 이 배포에서 기록 없음' }} · GenRank.com 최신 완료 주(실시간 확인) {{ last_checked_week or 'GenRank.com 확인 불가' }}.</p>
+    <p class="fine"><strong>영구 반영 경로:</strong> <code>docs/weekly.yml.example</code>의 GitHub Actions가 <code>scripts/build_fourk.py</code>·<code>scripts/build_facts.py</code>를 돌려 <code>data/fourk.json</code>·<code>data/facts.json</code>을 커밋합니다. Vercel 함수는 <code>/tmp</code> 밖에 쓸 수 없고 인스턴스·배포 사이에 남지 않으므로, Cron 요청만으로는 저장소 데이터를 영구히 바꾸지 못합니다. 이 저장소의 push 토큰에 <code>workflows</code> 권한이 없어 워크플로 파일은 <code>.github/workflows/</code>가 아닌 예시 파일로 두었습니다.</p>
+    <p class="fine"><a href="/api/edition-status">갱신 상태 JSON →</a> · <a href="/api/fourk">4K 집계 JSON →</a></p>
+  </section>
 </section>
 {% endblock %}

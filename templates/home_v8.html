@@ -30,272 +30,60 @@
 </div>
 {% else %}
 
-{# ====================================================================== 첫 화면 — 문제 사진 1장 + 버튼 2개 #}
-<section class="v8-game" id="game" aria-labelledby="v8-title">
-  <div class="v8-topbar">
-    <a class="v8-brand" href="/">보이는 만큼만</a>
-    <a class="v8-src" href="{{ genrank_home }}" target="_blank" rel="noopener" id="v8-week-src">{{ week_start }} 측정 · 출처 GenRank.com</a>
+<section class="game" id="game" aria-labelledby="v8-title">
+  <div class="topbar">
+    <a class="brand" href="/">보이는 만큼만</a>
+    <a class="src" href="{{ genrank_home }}" target="_blank" rel="noopener" id="v8-week-src">{{ week_start }} 측정 · 출처 GenRank.com</a>
   </div>
-  <h1 class="v8-title" id="v8-title">AI는 4K 요금제를 권했습니다.<br>어느 쪽이 4K인지 맞혀 보세요.</h1>
-  <p class="v8-who" id="v8-who">매달 카드 결제일 <strong>전날 밤 10시</strong>, 월급 200만 원대 1인가구 30대 직장인이 <strong>AI가 추천한 4K 요금제를 결제하기 전에</strong> — 이 화면에서 4K가 보이는지 다섯 판으로 확인하고, 4K 웃돈을 낼지 정하는 도구입니다.</p>
-  <div class="v8-photo" id="v8-photo">
-    <canvas id="v8-canvas" width="390" height="220" tabindex="0" role="button"
+  <h1 class="title" id="v8-title">AI는 4K 요금제를 권했습니다.<br>어느 쪽이 4K인지 맞혀 보세요.</h1>
+  <p class="who" id="v8-who">매달 카드 결제일 <strong>전날 밤 10시</strong>, 월급 200만 원대 1인가구 30대 직장인이 <strong>AI가 추천한 4K 요금제를 결제하기 전에</strong> — 이 화면에서 4K가 보이는지 다섯 판으로 확인하고, 4K 웃돈을 낼지 정하는 도구입니다.</p>
+
+  <div class="photo" id="v8-photo">
+    <img id="v8-photo-img" src="/static/scenes/{{ first.scene_file }}" width="1280" height="720"
+         alt="{{ first.alt }}" fetchpriority="high" decoding="async">
+    <canvas id="v8-canvas" width="390" height="220" hidden tabindex="0" role="button"
             aria-label="화질 시험지. 꾹 누르고 있으면 B가 보입니다. 버튼으로 A가 4K인지 B가 4K인지 고르세요."></canvas>
-    <span class="v8-badge v8-round" id="v8-round" aria-live="polite">1/5</span>
-    <span class="v8-badge v8-side" id="v8-side" aria-live="polite">지금: A</span>
-    <span class="v8-loading" id="v8-photo-loading" hidden>장면 불러오는 중…</span>
+    <span class="badge round" id="v8-round" aria-live="polite">1/5</span>
+    <span class="badge side" id="v8-side" aria-live="polite">지금: A</span>
+    <span class="loading" id="v8-photo-loading" hidden>장면 불러오는 중…</span>
   </div>
-  <p class="v8-guide" id="v8-guide">사진을 꾹 누르고 있으면 B가 보입니다.</p>
-  <div class="v8-btns">
-    <button type="button" class="v8-btn" id="v8-ans-a" data-ans="A">A가 4K</button>
-    <button type="button" class="v8-btn" id="v8-ans-b" data-ans="B">B가 4K</button>
+  <p class="guide" id="v8-guide">사진을 꾹 누르고 있으면 B가 보입니다.</p>
+  <div class="btns">
+    <button type="button" class="btn-ans" id="v8-ans-a" data-ans="A">A가 4K</button>
+    <button type="button" class="btn-ans" id="v8-ans-b" data-ans="B">B가 4K</button>
   </div>
-  <p class="v8-evidence" id="v8-evidence">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 최근 {{ range_weeks }}주({{ range_from }}~{{ range_to }}) 영상 스트리밍 질문 {{ questions4k|length }}개 · AI 답 {{ '{:,}'.format(fourk.totals.responses) }}편 중 {{ fourk.totals.feature }}편이 4K를 장점으로 들었습니다(4K 언급 {{ fourk.totals.hits }}편). 어떤 화면으로 보는지 묻거나 조건으로 단 답은 {{ fourk.totals.device }}편. <a href="{{ evidence_url }}" target="_blank" rel="noopener" id="v8-evidence-link">질문 원문 보기 ↗</a></p>
-  <details class="v8-made" id="v8-made">
+
+  <p class="fact-line" id="v8-fact"><strong>숨은 사실</strong> — {{ fact_line }} <a href="/facts/3" id="v8-fact-link">근거 보기 →</a></p>
+  <p class="examples" id="v8-examples">풀지 않고 결과 보기: <a href="{{ example_phone }}" id="v8-ex-phone">폰 예시</a> · <a href="{{ example_tv }}" id="v8-ex-tv">TV 예시</a></p>
+  <p class="evidence" id="v8-evidence">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 최근 {{ range_weeks }}주({{ range_from }}~{{ range_to }}) 영상 스트리밍 질문 {{ fourk.questions|length }}개 · AI 답 {{ '{:,}'.format(fourk.totals.responses) }}편 중 {{ fourk.totals.feature }}편이 4K를 장점으로 들었습니다(4K 언급 {{ fourk.totals.hits }}편). 어떤 화면으로 보는지 묻거나 조건으로 단 답은 {{ fourk.totals.device }}편. <a href="{{ evidence_url }}" target="_blank" rel="noopener" id="v8-evidence-link">질문 원문 보기 ↗</a></p>
+
+  <details class="made" id="v8-made">
     <summary>문제는 어떻게 만들었나요?</summary>
-    <div class="v8-made-body">
+    <div class="made-body">
       <p>같은 장면을 4K(3840×2160)와 1080p(1920×1080)로 만든 뒤 이 화면의 화소(화면 크기 × devicePixelRatio)에 맞춰 캔버스에 1:1로 그렸습니다. 해상도만 다릅니다. 확대·축소 없이 실제 기기 화소로 견줍니다.</p>
       <p>HDR·비트레이트(압축)·동시 접속 수·오디오는 이 시험에 넣지 않았고, 요금제의 별도 가치입니다. 4K 요금제가 낭비라고 말하지 않습니다 — 해상도만 시험합니다. 화면이 크고 가까울수록(예: 4K TV·대형 모니터) 해상도 차이가 보일 수 있으며, 4K·대화면에서는 구별된다는 점을 공정하게 남깁니다.</p>
-      <p>장면 5종(직물 짜임 · 나뭇잎 숲 · 작은 글자 인쇄면 · 건축 창살 · 기요셰 문양)은 외부 사진 없이 수학 규칙으로 생성했습니다(0원 · 저작권 0). 질문 원문: {% for q in questions4k %}<a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ q.text }} ↗</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      <p>장면 5종은 만든 사람이 직접 찍은 사진 3장(고양이와 붉은 잎·회색 벽, 철망 너머 기차 선로, 순천역 간판)을 16:9로 잘라 3840×2160으로 리샘플링하고 EXIF·위치 정보를 지운 것입니다(<a href="/credits">CREDITS</a>). 외부 사진·생성 이미지는 쓰지 않았습니다. 상세한 크롭과 처리, 그리고 원본 해상도(1536×2048)에서 오는 한계는 /how/에 적었습니다.</p>
+      <p>질문 원문: {% for q in fourk.questions %}<a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ q.text }} ↗</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
     </div>
   </details>
-  <p class="v8-return" id="v8-return"><strong>다음에 다시 열 날:</strong> 다음 결제 전날 밤 10시 — 결과 화면의 [결제 전날 알림 .ics]로 알림을 받고, 5판 성적은 이 브라우저에 저장됩니다(이 폰·노트북·거실 TV). 매주 일요일 새 측정이 올라오면 ‘이번 주 AI가 새로 4K를 내세운 서비스’와 서비스 카드가 바뀝니다.</p>
-  <p class="v8-state-line" id="live-status" role="status" aria-live="polite">GenRank.com 최신 주 확인 중… (6초가 넘으면 저장된 스냅샷으로 계속 보여 드립니다)</p>
-</section>
-
-{# ====================================================================== 결과 화면 #}
-<section class="v8-result" id="result"{% if score is none %} hidden{% endif %} aria-labelledby="v8-result-title">
-  <div class="v8-topbar">
-    <a class="v8-brand" href="/">보이는 만큼만</a>
-    <a class="v8-src" href="{{ genrank_home }}" target="_blank" rel="noopener">{{ week_start }} 측정 · 출처 GenRank.com</a>
-  </div>
-
-  <p class="v8-result-kicker">다섯 판 결과</p>
-  <h2 class="v8-result-h" id="v8-result-title">5판 중 <span id="v8-score">{{ score if score is not none else 0 }}</span>판 맞혔습니다.</h2>
-  <p class="v8-odds" id="v8-odds">찍어도 4판 이상 나올 확률이 {{ binomial_pct }}입니다. (동전 던지기 5번 중 4번 이상 = 18.75%)</p>
-
-  <div class="v8-pixels" id="v8-pixels">
-    <p class="v8-pixels-big">이 화면이 영상에 쓰는 화소 <strong id="v8-screen-px">—</strong>개, 4K 한 장면 <strong>829만</strong>개.</p>
-    <p class="v8-pixels-sub" id="v8-pixels-sub">화면 <span id="v8-screen-w">—</span> × <span id="v8-screen-h">—</span> CSS px · devicePixelRatio <span id="v8-dpr">—</span> → <span id="v8-screen-raw">—</span> 화소 · 시험지 캔버스 <span id="v8-canvas-px">—</span> 화소(<span id="v8-canvas-wh">—</span>) · HDR(dynamic-range: high) <span id="v8-hdr">확인 중</span></p>
-    <p class="v8-pixels-note">화소 수는 해상도만 견줍니다. 화면 크기·시청 거리·시력, HDR·압축(비트레이트)·동시 접속 수는 별도 가치입니다. 큰 화면(TV·모니터)에서는 4K가 구별될 수 있습니다.</p>
-  </div>
-
-  <div class="v8-gr-verdict" id="v8-gr-verdict">
-    <p class="v8-gr-verdict-kicker">GenRank.com API 응답 원문으로 계산한 결과 — 측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 최근 {{ range_weeks }}주({{ range_from }}~{{ range_to }})</p>
-    <ul>
-      <li>영상 스트리밍 질문 {{ questions4k|length }}개 × {{ range_weeks }}주 · AI {{ edition.models|length }}곳 답변 <strong>{{ '{:,}'.format(fourk.totals.responses) }}편</strong> 중 <strong>{{ fourk.totals.feature }}편</strong>이 4K를 장점으로 들었고(4K 언급 {{ fourk.totals.hits }}편), <strong>어떤 화면으로 보는지 묻거나 조건으로 단 답은 {{ fourk.totals.device }}편</strong>뿐입니다.</li>
-      <li>AI가 4K를 내세운 서비스 {{ services|length }}곳 중 <strong>{{ paid_count }}곳</strong>({{ paid_names|join(' · ') }})은 4K 웃돈이 붙습니다 — 월 합계 <strong>{{ '{:,}'.format(paid_sum) }}원</strong>.</li>
-      <li>이 화면 화소는 <strong>4K 829만의 <span id="v8-pct">—</span> 수준</strong>입니다(위 실측) — 해상도만 비교한 판정이며 HDR·압축·동시 접속·화면 크기는 별도 가치입니다.</li>
-    </ul>
-  </div>
-
-  <h3 class="v8-sec-title" id="v8-cards-title">AI가 4K를 내세운 서비스 — 이 화면에서</h3>
-  {% if services %}
-  <ol class="v8-cards" id="v8-cards" aria-labelledby="v8-cards-title">
-    {% for s in services %}
-    <li class="v8-card" data-service="{{ s.name }}">
-      <p class="v8-card-main"><strong class="v8-card-name">{{ s.name }}</strong> · AI {{ s.of_models }}곳 중 <b>{{ s.models }}곳</b>이 4K를 이유로 듦 · 4K 웃돈 월 <b>{{ '{:,}'.format(s.diff) }}원</b> · 이 화면에서: <span class="v8-verdict" data-verdict>—</span> · <a class="v8-card-link" href="{{ s.genrank_url }}" target="_blank" rel="noopener">출처 질문 ↗</a></p>
-      <p class="v8-card-sub">{% if s.diff > 0 %}{{ s.fourk_plan }} {{ '{:,}'.format(s.fourk_price) }}원 − {{ s.base_plan }} {{ '{:,}'.format(s.base_price) }}원 · {% else %}{{ s.base_plan }} {{ '{:,}'.format(s.base_price) }}원 · {% endif %}{{ s.price_note }} · {{ s.price_source }} · 4K 답변 {{ s.responses }}편 · “{{ s.question }}”</p>
-    </li>
-    {% endfor %}
-  </ol>
-  {% else %}
-  <div class="empty-state" role="status" id="v8-no-services">
-    <p class="empty-title">아직 이번 주 4K를 내세운 서비스가 없습니다</p>
-    <p class="empty-body">GenRank.com이 새 측정 주를 발표하면 AI가 4K를 이유로 든 서비스가 이 자리에 채워집니다. 지금은 문제 5판과 화면 화소 비교를 먼저 써 보세요.</p>
-  </div>
-  {% endif %}
-  <p class="v8-cards-foot">출처 질문 링크는 모두 <strong>GenRank.com/ko-kr/q/질문</strong> 원문 페이지로 갑니다. 4K 웃돈은 공식 요금표({{ bundles_checked }} 확인)의 가장 낮은 4K 요금제 − 그 아래 요금제입니다.</p>
-
-  <form class="v8-mine" id="v8-mine" method="get" action="/" aria-labelledby="v8-mine-title">
-    <h4 id="v8-mine-title">내가 쓰는 서비스를 고르면 — 4K 웃돈 합계와 절약액이 바뀝니다</h4>
-    <input type="hidden" name="k" value="{{ seed }}">
-    {% if score is not none %}<input type="hidden" name="s" value="{{ score }}">{% endif %}
-    <div class="v8-mine-chips">
-      {% for s in services %}
-      <label class="v8-chip{% if s.name in mine_names %} is-on{% endif %}">
-        <input type="checkbox" name="mine" value="{{ s.name }}" data-diff="{{ s.diff }}"{% if s.name in mine_names %} checked{% endif %}>
-        <span>{{ s.name }} <em>{{ '{:,}'.format(s.diff) }}원</em></span>
-      </label>
-      {% endfor %}
-    </div>
-    <noscript><button type="submit" class="v8-act">고른 서비스로 다시 계산</button></noscript>
-    <p class="v8-mine-sum" id="v8-mine-sum" aria-live="polite">{% if mine_sel %}고른 {{ mine_sel|length }}곳({{ mine_sel|map(attribute='name')|join(' · ') }}): 4K 웃돈 월 합계 <strong>{{ '{:,}'.format(mine_sum) }}원</strong> → 스탠다드로 낮추면 월 <strong>{{ '{:,}'.format(mine_sum) }}원</strong> 절약. 결제 전날 알림 .ics에 고른 구독이 담깁니다.{% else %}아직 고른 서비스가 없습니다 — 위에서 쓰는 서비스를 고르면 4K 웃돈 월 합계·스탠다드로 낼 때 절약액·결제 전날 .ics 구독 목록이 바뀝니다.{% endif %}</p>
-    <p class="v8-mine-note fineprint">고른 서비스는 이 브라우저(localStorage)와 주소의 <code>mine=</code> 파라미터에 담기고, <a id="v8-ics-mine" href="{{ mine_ics }}">결제 전날 알림 (.ics)</a> 주소의 <code>need=</code>에 들어갑니다.</p>
-  </form>
-
-  <div class="v8-actions" id="v8-actions">
-    <button type="button" class="v8-act" id="v8-lowpath-btn" aria-expanded="false" aria-controls="v8-lowpath-panel">스탠다드로 낮추는 길</button>
-    <a class="v8-act" id="v8-ics-link" href="{{ ics_url }}" download>결제 전날 알림 (.ics)</a>
-    <button type="button" class="v8-act" id="v8-qr-btn" aria-expanded="false" aria-controls="v8-qr-panel">TV에서도 풀기(QR)</button>
-    <button type="button" class="v8-act" id="v8-share-btn">결과 보내기</button>
-  </div>
-  <p class="v8-action-status" id="v8-action-status" role="status" aria-live="polite"></p>
-
-  <div class="v8-panel" id="v8-lowpath-panel" hidden>
-    <h4>스탠다드로 낮추는 길 — 해지·요금제 변경 경로</h4>
-    {% if lowpaths %}
-    <ol class="v8-lowpath-list">
-      {% for p in lowpaths %}
-      <li><strong>{{ p.name }}</strong> — {% if p.diff > 0 %}{{ p.fourk_plan }}({{ '{:,}'.format(p.fourk_price) }}원) → {{ p.base_plan }}({{ '{:,}'.format(p.base_price) }}원), 월 <b>{{ '{:,}'.format(p.diff) }}원</b> 절약. {% else %}{{ p.price_note }}. {% endif %}{{ p.where }}: {{ p.path }}{% if p.trap %} · 주의: {{ p.trap }}{% endif %}{% if p.source_url %} · <a href="{{ p.source_url }}" target="_blank" rel="noopener">공식 안내 ↗</a>{% endif %}</li>
-      {% endfor %}
-    </ol>
-    {% else %}
-    <p class="hint">지금은 4K 요금제를 내세운 서비스가 없어 안내할 경로가 없습니다. 결제 전날 알림(.ics)과 문제 5판은 그대로 쓸 수 있습니다.</p>
-    {% endif %}
-    <p class="fineprint">해지·변경 경로는 2026-12-22 공식 안내 기준이며 실제 화면은 다를 수 있습니다. 해지해도 결제 기간 끝까지 볼 수 있는 서비스가 많습니다 — 급하지 않다면 결제 전날 밤에 확인하세요.</p>
-  </div>
-
-  <div class="v8-panel" id="v8-qr-panel" hidden>
-    <h4>TV에서도 풀기 — 이 QR을 TV 브라우저로 찍어 열면 같은 5판과 지금 성적이 이어집니다</h4>
-    <div class="v8-qr-wrap">
-      <img id="v8-qr-img" width="240" height="240" alt="같은 5판과 지금 성적이 담긴 주소의 QR 코드" src="{{ qr_url }}">
-      <div class="v8-qr-text">
-        <p class="v8-qr-url" id="v8-qr-url">{{ tv_url }}</p>
-        <p class="fineprint">QR 코드는 이 사이트에서 로컬로 만듭니다(외부 QR 서비스 호출 없음). 주소에는 시드(<code>k</code>)와 지금 성적(<code>s</code>)이 담깁니다.</p>
-      </div>
-    </div>
-  </div>
-
-  <p class="v8-scorecard" id="v8-scorecard" aria-label="내 화면 성적표">이 폰 <strong id="v8-sc-phone">—</strong>/5 · 노트북 <strong id="v8-sc-laptop">—</strong>/5 · 거실 TV <strong id="v8-sc-tv">—</strong>/5</p>
-  <p class="v8-scorecard-note">내 화면 성적표는 이 브라우저(localStorage <code>bokm-v8</code>)와 주소 파라미터로만 다뤄 서버에 저장하지 않습니다. TV 주소에는 <code>?dev=tv</code>가 붙습니다.</p>
-
-  <div class="v8-share-box">
-    <p class="v8-share-line" id="v8-share-line">나는 5판 중 {{ score if score is not none else 0 }}판 맞혔습니다. 너는? {{ share_url }}</p>
-    <p class="fineprint">위 문장을 복사해 보내면 같은 문제 주소(<code>k={{ seed }}</code>)로 친구도 같은 5판을 풉니다.</p>
-  </div>
-
-  <div class="v8-again-row">
-    <button type="button" class="v8-act" id="v8-again-btn">다시 하기 (같은 문제)</button>
-    <a class="v8-act" href="/?k={{ seed }}#game">같은 문제 처음부터 →</a>
-    <a class="v8-act" href="/#game">새 문제로 풀기 →</a>
-  </div>
-
-  {# ---------------------------------------------------------------- 주간 변화 · 누적 #}
-  <section class="v8-weekly" id="v8-weekly" aria-labelledby="v8-weekly-title">
-    <h3 class="v8-sec-title" id="v8-weekly-title">이번 주 AI가 새로 4K를 내세운 서비스</h3>
-    <p class="v8-weekly-lead">측정 주 <strong>{{ fourk.weekly.latest_week }}</strong> · 지난주 {{ fourk.weekly.previous_week }} 대비 —
-      {% if fourk.weekly.new_services %}새로 <strong>{{ fourk.weekly.new_services|join(' · ') }}</strong>{% else %}새로 4K를 내세운 서비스 없음{% endif %}{% if fourk.weekly.dropped_services %} · 빠진 서비스 {{ fourk.weekly.dropped_services|join(' · ') }}{% endif %}.</p>
-    <p class="v8-weekly-lead">이번 주 영상 스트리밍 질문 {{ questions4k|length }}개 × AI {{ edition.models|length }}곳 = {{ fourk.weekly.latest_counts.responses }}답변 중 4K 언급 <strong>{{ fourk.weekly.latest_counts.hits }}편</strong> · 기기 조건 {{ fourk.weekly.latest_counts.device }}편. 지난주는 {{ fourk.weekly.previous_counts.hits }}편 · {{ fourk.weekly.previous_counts.device }}편.</p>
-    <div class="table-scroll">
-      <table class="spec-table v8-week-table">
-        <caption>주간 변화 — 영상 스트리밍 질문 7개 × AI 6곳 응답 원문에서 직접 집계 ({{ range_from }} ~ {{ range_to }}, {{ range_weeks }}주)</caption>
-        <thead><tr><th scope="col">측정 주</th><th scope="col">답변</th><th scope="col">4K 언급</th><th scope="col">기기 조건</th><th scope="col">4K를 내세운 서비스</th></tr></thead>
-        <tbody>
-          {% for w in week_rows %}
-          <tr{% if w.week == fourk.weekly.latest_week %} class="is-latest"{% endif %}>
-            <th scope="row">{{ w.week }}</th><td>{{ w.responses }}</td><td>{{ w.hits }}</td><td>{{ w.device }}</td><td>{{ w.services|join(' · ') or '—' }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="v8-weekly-lead" id="v8-my-cumulative">내 누적 기록: 아직 이 브라우저에 없음 — 5판을 풀면 이 기기에 쌓입니다.</p>
-    <p class="fineprint">매주 일요일 GenRank.com이 새 측정 주를 발표하면 Vercel Cron(매일 04:00 KST · <code>/api/cron/weekly-edition</code>)이 응답 원문을 다시 받아 이 표와 서비스 카드를 다시 계산합니다. 주간 다이제스트: <a href="/weekly/">/weekly/</a></p>
-  </section>
-
-  <p class="v8-foot-links"><a href="/weekly/">이번 주 전체 기록 →</a> · <a href="/cards/">다녀왔습니다 숙제 카드 (v7) →</a> · <a href="/how/">방법·출처 →</a> · <a href="/bundle">번들 계산기 →</a></p>
-</section>
-
-{# ====================================================================== 아래쪽(스크롤 후) — 근거·실측·상태 안내 #}
-<section class="v8-below" id="v8-below" aria-labelledby="v8-below-title">
-  <h2 id="v8-below-title">이 도구는 이렇게 만들었습니다 — 근거·실측·상태 안내</h2>
-  <p class="v8-below-lead">첫 화면에는 문제 사진 1장과 버튼 2개만 두었습니다. 결과 화면 미리보기: <a href="/?k={{ seed }}&amp;s=4#result">/?k={{ seed }}&amp;s=4</a> · <a href="/?s=5#result">/?s=5</a> (성적을 주소에 담으면 결과 화면이 바로 열립니다.)</p>
-  <p class="v8-below-lead" id="v8-refresh-note"><strong>주간 자동 갱신:</strong> <code>vercel.json</code> <code>crons</code> <code>0 19 * * *</code>(UTC) = 매일 04:00 KST → <code>/api/cron/weekly-edition</code> → 새 완료 주가 있으면 <code>genrank/weekly.py</code>의 <code>refresh_if_newer</code>가 에디션을 다시 받고, <code>genrank/fourk.py</code>의 <code>append_latest_week</code>가 최신 주를 4K 집계에 합칩니다(지난 8주 스냅샷 유지). 마지막 Cron 확인: {{ cron_last_checked or '기록 없음(다음 04:00 KST에 기록)' }}{% if last_checked_week %} · GenRank.com 최신 완료 주 {{ last_checked_week }}{% endif %} · 상태 API <a href="/api/edition-status">/api/edition-status</a>.</p>
-
-  <h3>실측 근거 — AI 답변 원문에서 센 숫자</h3>
-  <ul class="v8-fact-list">
-    <li><strong>답변 {{ fourk.totals.responses }}편</strong> = 영상 스트리밍 질문 {{ questions4k|length }}개(<code>{{ fourk.slug_set }}</code>) × 최근 {{ range_weeks }}주({{ range_from }} ~ {{ range_to }}) · AI {{ edition.models|length }}곳({{ edition.models|map(attribute='short')|join(' · ') }})의 응답 원문(<code>response_text</code>)이 있는 답변.</li>
-    <li><strong>4K 언급 {{ fourk.totals.hits }}편</strong> — 응답 원문에서 URL을 지우고 <code>4K|UHD|초고화질|HDR|돌비</code>가 든 문장이 있는 답변.</li>
-    <li><strong>4K를 장점·사양으로 {{ fourk.totals.feature }}편</strong> — 같은 줄(또는 바로 위 3줄 문맥)에 영상 서비스 이름이 있고 그 줄에 지원·화질·요금제·프리미엄 같은 표현이 있는 답변. 서비스와 연결된 답변은 {{ fourk.totals.mapped }}편.</li>
-    <li><strong>어떤 화면으로 보는지 묻거나 조건으로 단 답 {{ fourk.totals.device }}편</strong> — “TV 대화면으로 보려면”, “주로 시청하는 기기(스마트폰·PC·스마트TV)를 알려주시면”, “실제 시청 환경이 4K를 지원하는지 확인” 같은 문장이 있는 답변. 나머지 {{ fourk.totals.hits - fourk.totals.device }}편은 화면을 묻지 않고 4K를 서비스 특징으로 썼습니다.</li>
-  </ul>
-
-  <h3>서비스별 4K 실측 (AI 6곳 중 몇 곳이 4K를 이유로 들었나)</h3>
-  <div class="table-scroll">
-    <table class="spec-table">
-      <thead><tr><th scope="col">서비스</th><th scope="col">AI 6곳 중</th><th scope="col">4K 요금제</th><th scope="col">바로 아래 요금제</th><th scope="col">4K 웃돈(월)</th><th scope="col">4K 답변</th><th scope="col">출처 질문</th></tr></thead>
-      <tbody>
-        {% for s in services %}
-        <tr>
-          <th scope="row">{{ s.name }}</th><td>{{ s.models }}곳</td>
-          <td>{{ s.fourk_plan }} {{ '{:,}'.format(s.fourk_price) }}원</td>
-          <td>{{ s.base_plan }} {{ '{:,}'.format(s.base_price) }}원</td>
-          <td>{{ '{:,}'.format(s.diff) }}원</td><td>{{ s.responses }}편</td>
-          <td><a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <p class="fineprint">가격은 공식 요금표({{ bundles_checked }} 확인 · genrank/bundles.py) 기준입니다. AI 6곳 중 몇 곳 = 최근 {{ range_weeks }}주 응답 중 현재 패널 6곳 중 그 서비스의 4K를 언급한 모델 수. 공식 요금·해지 경로 출처: {% for k, v in bundle_sources.items() %}<a href="{{ v.url }}" target="_blank" rel="noopener">{{ v.name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}.</p>
-
-  <h3>질문 7개 — GenRank.com 원문과 AI 6곳 응답 링크</h3>
-  <ol class="v8-q-list">
-    {% for q in questions4k %}
-    <li>
-      <a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ q.text }} — GenRank.com 질문 ↗</a>
-      <span class="v8-q-meta">4K 문장 응답 {{ q.hits }}편 / 답변 {{ q.responses }}편 · 이번 주 AI {{ edition.models|length }}곳: {% for m in edition.models %}<a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ m.short }} ↗</a>{% if not loop.last %} · {% endif %}{% endfor %}</span>
-    </li>
-    {% endfor %}
-  </ol>
-
-  <h3>실제 화면과 디자인 실측 — 휴대전화 390×844 · 데스크톱 1280×800</h3>
-  <div class="shot-strip" id="v8-shots">
-    <figure class="shot shot-mobile">
-      <a href="/static/img/shots/v8-mobile-home.png"><img src="/static/img/shots/v8-mobile-home.png" width="390" height="844" alt="390×844 휴대전화 실측 첫 화면 — ‘보이는 만큼만’ 상단 바, 제목 두 줄, 문제 사진에 ‘1/5’·‘지금: A’, 안내 한 줄, ‘A가 4K’·‘B가 4K’ 버튼 두 개, 근거 한 줄."></a>
-      <figcaption>휴대전화 390×844 (devicePixelRatio 3) — 스크롤 없이 1~7번(상단 바·제목·사진·안내·버튼 2개·근거·접힌 줄)이 화면 안에 들어옵니다.</figcaption>
-    </figure>
-    <figure class="shot shot-mobile">
-      <a href="/static/img/shots/v8-mobile-result.png"><img src="/static/img/shots/v8-mobile-result.png" width="390" height="844" alt="390×844 휴대전화 결과 화면 — ‘5판 중 4판 맞혔습니다’, 이 화면 화소, AI가 4K를 내세운 서비스 카드, 버튼 4개."></a>
-      <figcaption>결과 화면 390×844 — 맞힌 판 수·이항 확률·이 화면 화소(실측)·서비스 카드(출처 질문 링크)·버튼 4개·성적표.</figcaption>
-    </figure>
-    <figure class="shot shot-desktop">
-      <a href="/static/img/shots/v8-desktop-home.png"><img src="/static/img/shots/v8-desktop-home.png" width="1280" height="800" alt="1280×800 데스크톱 실측 첫 화면 — 가운데 390×220 문제 사진과 버튼 두 개."></a>
-      <figcaption>데스크톱 1280×800 — 종이색 바탕, 문제 사진 390×220 가운데 정렬, 버튼 2개(56px).</figcaption>
-    </figure>
-  </div>
-
-  <div class="table-scroll">
-    <table class="spec-table">
-      <caption>v8 Playwright(Chromium) 실측 — 이 배포본 390×844 · 1280×800</caption>
-      <thead><tr><th scope="col">항목</th><th scope="col">휴대전화 390px</th><th scope="col">데스크톱 1280px</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">첫 화면 순서 (스크롤 0)</th><td data-col="390px">상단 바 40px → 제목 22px 두 줄 → 문제 사진 390×220(‘1/5’·‘지금: A’) → 안내 한 줄 → 버튼 2개 각 56px → 근거 한 줄 13px → 접힌 줄</td><td data-col="1280px">가운데 정렬 — 같은 순서, 사진 390×220, 버튼 56px</td></tr>
-        <tr><th scope="row">가로 넘침</th><td data-col="390px"><strong>0px</strong></td><td data-col="1280px"><strong>0px</strong></td></tr>
-        <tr><th scope="row">콘솔 오류</th><td colspan="2" data-col="공통"><strong>0</strong></td></tr>
-        <tr><th scope="row">꾹 누르기</th><td colspan="2" data-col="공통">pointerdown/touchstart → ‘지금: B’로 바뀌고 B 그림, 떼면 A로 복귀. 빠른 탭·더블클릭은 A↔B 고정, 키보드 Space 누르는 동안 B.</td></tr>
-        <tr><th scope="row">색과 WCAG 명암비</th><td colspan="2" data-col="공통">종이 <code>#F3EEE4</code> / 먹 <code>#1A1714</code> <strong>15.44:1</strong> · 보조 먹 <code>#57504A</code> <strong>6.85:1</strong> · 주홍 <code>#BD3418</code> <strong>4.95:1</strong> — WCAG AA 이상</td></tr>
-        <tr><th scope="row">흔한 AI 디자인 금지</th><td colspan="2" data-col="공통">그라데이션 0 · 이모지 0 · 유리 상자 0 · 색 띠 카드 0 · 요금표·서비스 목록 첫 화면 없음 · AI 답변 붙여넣기 창 없음</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <h3>오류·빈 결과·느린 응답 안내 문구 (사용자에게 실제로 보이는 한국어 문장)</h3>
-  <ul class="v8-state-list">
-    <li><strong>실제 오류 처리</strong> — 측정 스냅샷을 만들지 못하면 “지금 4K 측정값을 읽지 못했습니다. GenRank.com API 응답 스냅샷을 읽는 중 문제가 생겼어요. 잠시 뒤 다시 열어 주세요.”를 화면 맨 위에 보여 줍니다. 4K를 내세운 서비스가 0곳이면 “아직 이번 주 4K를 내세운 서비스가 없습니다” 안내가 자동으로 나옵니다.</li>
-    <li><strong>오류</strong> — “GenRank.com API 응답이 오지 않고 있습니다. 지금은 저장된 {{ week_start }} 측정 스냅샷으로 4K 집계와 문제 5판을 보여 드리고 있어요. 잠시 뒤 다시 시도해 주세요.” → <a href="/?demo=error#game">/?demo=error</a></li>
-    <li><strong>빈 결과</strong> — “아직 이번 주 측정이 올라오지 않았습니다. GenRank.com이 새 측정 주를 발표하면 AI가 4K를 내세운 서비스가 이 자리에 채워집니다.” → <a href="/?demo=empty#game">/?demo=empty</a></li>
-    <li><strong>느린 응답</strong> — “GenRank.com에서 이번 주 측정을 불러오는 중… 보통 1초 안에 끝납니다. 6초가 넘으면 저장된 스냅샷으로 계속 보여 드립니다.” · 실제 상태 확인이 5초를 넘으면 상태 줄이 “응답이 늦어 저장된 스냅샷을 보여 드리고 있습니다”로 바뀝니다. → <a href="/?demo=loading#game">/?demo=loading</a></li>
-  </ul>
-  <p class="fineprint">상태 API: <a href="/api/edition-status">/api/edition-status</a> (4K 집계 포함) · <a href="/api/fourk">/api/fourk</a> · <a href="/healthz">/healthz</a> · <a href="/sitemap.xml">/sitemap.xml</a>. 첫 HTML GenRank.com 링크 __GENRANK_LINK_COUNT__개.</p>
+  <p class="return" id="v8-return"><strong>다음에 다시 열 날:</strong> 다음 결제 전날 밤 10시 — 결과 화면의 [결제 전날 알림 .ics]로 알림을 받고, 5판 성적은 이 브라우저에 저장됩니다. 매주 일요일 새 측정이 올라오면 ‘이번 주 AI가 새로 4K를 내세운 서비스’와 서비스 카드가 바뀝니다. <a href="/how/">방법·출처</a> · <a href="/weekly/">주간 기록</a> · <a href="/s/">서비스 7곳</a></p>
+  <p class="state-line" id="live-status" role="status" aria-live="polite">GenRank.com 최신 주 확인 중… (6초가 넘으면 저장된 스냅샷으로 계속 보여 드립니다)</p>
 </section>
 {% endif %}
 
 {% endblock %}
 {% block footer %}
-<footer class="site-footer v8-footer">
+<footer class="site-footer">
   <p class="footer-brand">보이는 만큼만 <span>AI가 권한 4K 요금제, 이 화면에서 4K를 맞힐 수 있는지 다섯 판</span></p>
   <p class="footer-line">4K 집계는 GenRank.com API v2의 영상 스트리밍 질문 7개 × 최근 9주 응답 원문({{ week_start }} 주차 측정 · 방법론 v{{ methodology_version }})에서 계산했습니다. {{ rank_disclaimer }}</p>
   <p class="footer-links">
     <a href="{{ genrank_home }}" target="_blank" rel="noopener">GenRank.com</a>
     <a href="{{ genrank_methodology }}" target="_blank" rel="noopener">측정 방법론</a>
     <a href="{{ genrank_api_docs }}" target="_blank" rel="noopener">API 문서</a>
-    <a href="/weekly/">주간 기록</a>
     <a href="/how/">방법·출처</a>
-    <a href="/cards/">숙제 카드 (v7)</a>
-    <a href="/bundle">번들 계산기 (v6)</a>
-    <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 (YouTube)</a>
+    <a href="/facts/3">숨은 사실</a>
+    <a href="/weekly/">주간 기록</a>
+    <a href="/s/">서비스 7곳</a>
   </p>
   <p class="footer-fine">만든 사람 김권이 (참가 번호 0252) · GenRank.com 공모전 2027 개발 트랙 출품작 · 스냅샷 {{ edition.generated_at[:16].replace('T', ' ') }} KST</p>
 </footer>

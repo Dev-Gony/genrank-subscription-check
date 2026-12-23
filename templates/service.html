@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="page" id="service-{{ s.key }}">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><a href="/s/">서비스</a><span>/</span><span aria-current="page">{{ s.name }}</span></nav>
+  <p class="kicker">서비스 7곳 중 하나 · 공식 안내 확인일 {{ facts.checked_date }}</p>
+  <h1>{{ s.name }} — 4K 요금제와 공식 고객센터</h1>
+  <p class="lede">AI {{ s.of_models }}곳 중 <strong>{{ s.models }}곳</strong>이 이 서비스의 4K를 이유로 들었습니다(4K 답변 {{ s.responses }}편). 출처 질문: “{{ s.question }}” · <a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 원문 ↗</a></p>
+
+  <div class="pixels">
+    <p class="pixels-big">4K 웃돈 <strong>월 {{ s.diff|won }}</strong> (한 해 {{ (s.diff * 12)|won }})</p>
+    <p class="pixels-sub">{{ s.fourk_plan }} {{ s.fourk_price|won }} − {{ s.base_plan }} {{ s.base_price|won }} · {{ s.price_note }}</p>
+  </div>
+
+  <h2>공식 고객센터 — 휴대폰에서 4K</h2>
+  <p class="svc-official"><strong>{{ s.mobile_4k_label }}</strong> — “{{ s.mobile_quote }}” <a href="{{ s.mobile_url }}" target="_blank" rel="noopener">공식 안내 ↗</a></p>
+
+  <h2>스탠다드로 낮추는 길</h2>
+  {% if s.diff > 0 %}
+  <p class="steps"><span class="step"><b>1</b> {{ s.change_steps[0] }}</span> <span class="step"><b>2</b> {{ s.change_steps[1] }}</span> <span class="step"><b>3</b> {{ s.change_steps[2] }}</span></p>
+  <p class="acts"><a class="act" href="{{ s.change_url }}" target="_blank" rel="noopener">공식 멤버십 변경 페이지 열기 ↗</a> <a class="act" href="/ics/{{ s.key }}?day=25" download>결제 전날 밤 .ics</a></p>
+  {% else %}
+  <p class="svc-sub">{{ s.price_note }} — 이 서비스는 4K에 웃돈이 없습니다. <a href="/ics/{{ s.key }}?day=25" download>결제 전날 밤 .ics 받기</a></p>
+  <p class="acts"><a class="act" href="{{ s.change_url }}" target="_blank" rel="noopener">공식 안내 열기 ↗</a></p>
+  {% endif %}
+
+  <h2>이 화면에서 확인하기</h2>
+  <p class="acts"><a class="act" href="{{ example_phone }}">폰 결과 예시 (1179×2556) →</a> <a class="act" href="{{ example_tv }}">TV 결과 예시 (3840×2160) →</a> <a class="act" href="/?k={{ s.key }}#game">다섯 판 풀기 →</a></p>
+
+  <h2>같은 사실을 쓰는 다른 서비스</h2>
+  <ul class="ev-list">
+    {% for o in services %}{% if o.key != s.key %}
+    <li class="ev"><a href="/s/{{ o.key }}/"><strong>{{ o.name }}</strong></a> — 4K 웃돈 월 {{ o.diff|won }} · {{ o.mobile_4k_label }} · <a href="{{ o.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></li>
+    {% endif %}{% endfor %}
+  </ul>
+  <p class="foot-links"><a href="/s/">서비스 7곳 →</a> · <a href="/facts/3">숨은 사실 #3 →</a> · <a href="/how/">방법·출처 →</a></p>
+</article>
+{% endblock %}

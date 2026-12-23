@@ -1,0 +1,78 @@
+# 주간 4K 집계·숨은 사실 영구 갱신 — GitHub Actions 워크플로 "예시"
+#
+# 솔직한 전제 세 가지:
+#   1) 이 저장소를 push하는 토큰(GitHub App)에 `workflows` 권한이 없어 .github/workflows/ 에 올리면
+#      push가 거부됩니다. 그래서 작동하는 내용을 여기 예시 파일로 둡니다. workflows 권한이 있는 토큰이면
+#      이 파일을 .github/workflows/weekly.yml 로 복사해 쓰면 됩니다.
+#   2) 4K 집계(scripts/build_fourk.py)·숨은 사실(scripts/build_facts.py)은
+#      `/questions/{slug}/results?week=` 응답 원문 7질문 × 9주 = 63개 JSON 파일을 --raw-dir 로 받습니다.
+#      원문 462편은 저장소에 넣지 않으므로(외부 API 결과물) 기본 워크스페이스의 폴더를 가리키며,
+#      러너에서는 아래 RAW_DIR 처럼 아티팩트/캐시로 공급해야 합니다. 공급 없이 그대로 돌리면
+#      build_fourk.py 가 "원본 폴더 없음"으로 실패합니다 — 그 한계를 숨기지 않습니다.
+#   3) 공식 고객센터 인용(data/official.json)은 자동 수집하지 않습니다. 사람이 직접 읽고 확인일과 함께 갱신합니다.
+
+name: weekly-fourk
+
+on:
+  schedule:
+    - cron: "0 19 * * *"   # UTC 19:00 = KST 04:00 (GenRank.com 측정 주가 일요일에 바뀐 뒤)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-fourk
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RAW_DIR: ${{ github.workspace }}/_raw/video
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      - name: Restore raw video responses cache (7 questions × 9 weeks)
+        # 실전에서는 actions/cache 또는 비공개 아티팩트로 RAW_DIR 을 채웁니다.
+        # (여기서는 예시일 뿐 API에서 63개 응답을 다시 받는 스크립트는 이 저장소에 없습니다.)
+        uses: actions/cache/restore@v4
+        with:
+          path: _raw/video
+          key: genrank-video-raw-${{ github.run_id }}
+          restore-keys: genrank-video-raw-
+
+      - name: Fetch current edition snapshot (GenRank.com API v2)
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python3 scripts/fetch_edition.py
+
+      - name: Build 4K weekly aggregate → data/fourk.json
+        run: python3 scripts/build_fourk.py --raw-dir "$RAW_DIR"
+
+      - name: Build hidden facts → data/facts.json
+        run: python3 scripts/build_facts.py --raw-dir "$RAW_DIR"
+
+      - name: Commit changes
+        run: |
+          git config user.name  "genrank-weekly[bot]"
+          git config user.email "genrank-weekly@users.noreply.github.com"
+          git add data/fourk.json data/facts.json data/edition.json
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "chore(weekly): 4K 집계·숨은 사실 갱신"
+            git push
+          fi
+
+# Vercel Cron(vercel.json, 0 19 * * *)은 /api/cron/weekly-edition 을 불러 그 인스턴스의 메모리와 /tmp 캐시만
+# 갱신합니다. Vercel 함수 파일시스템은 /tmp만 쓰고 인스턴스·배포 사이에 남지 않으므로, 영구 반영은
+# 이 워크플로가 data/fourk.json·data/facts.json 을 커밋하는 경로가 담당합니다.

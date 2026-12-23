@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+{% if empty %}
+<section class="page" id="result-empty">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">결과</span></nav>
+  <p class="kicker">다섯 판 결과</p>
+  <h1>아직 이 화면의 측정 결과를 만들 수 없습니다</h1>
+  <p class="lede">GenRank.com 4K 측정 스냅샷이 비어 있습니다. 새 측정 주가 올라오면 이 자리에 서비스 7곳과 4K 웃돈이 채워집니다. 지금은 첫 화면에서 다섯 판을 풀어 보세요.</p>
+  <p class="acts"><a class="act" href="/">다섯 판 풀러 가기 →</a> <a class="act" href="/facts/3">숨은 사실 보기 →</a></p>
+</section>
+{% else %}
+<section class="result" id="result" aria-labelledby="r-title">
+  <p class="kicker">다섯 판 결과 · {{ w }}×{{ h }} 화면</p>
+  <h1 class="result-h" id="r-title">5판 중 {{ score }}판 맞혔습니다.</h1>
+  <p class="odds" id="r-odds">찍어도 4판 이상 나올 확률이 {{ odds }}입니다. (동전 던지기 5번 중 4번 이상 = 18.75%)</p>
+
+  <div class="pixels" id="r-pixels">
+    <p class="pixels-big">이 화면이 영상에 쓰는 화소 <strong>{{ '{:,}'.format(px) }}</strong>개, 4K 한 장면 <strong>829만</strong>개.</p>
+    <p class="pixels-sub">{{ w }}×{{ h }} = {{ '{:,}'.format(px) }}화소 → 4K 829만의 {{ '%.0f'|format(px_pct) }}%. {{ verdict }}</p>
+    <p class="pixels-note">화소 수는 해상도만 견줍니다. 화면 크기·시청 거리·시력, HDR·압축(비트레이트)·동시 접속 수는 별도 가치입니다. 큰 화면(TV·모니터)에서는 4K가 구별될 수 있습니다.</p>
+  </div>
+
+  <div class="gr-verdict" id="r-gr-verdict">
+    <p class="kicker">GenRank.com API 응답 원문으로 계산한 결과 — 측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 최근 {{ range_weeks }}주({{ range_from }}~{{ range_to }})</p>
+    <p>· 영상 스트리밍 질문 {{ fourk.questions|length }}개 × {{ range_weeks }}주 · AI {{ models|length }}곳 답변 <strong>{{ '{:,}'.format(fourk.totals.responses) }}편</strong> 중 <strong>{{ fourk.totals.feature }}편</strong>이 4K를 장점으로 들었고(4K 언급 {{ fourk.totals.hits }}편), <strong>어떤 화면으로 보는지 묻거나 조건으로 단 답은 {{ fourk.totals.device }}편</strong>뿐입니다.</p>
+    <p>· AI가 4K를 내세운 서비스 {{ services|length }}곳 중 <strong>{{ paid_count }}곳</strong>({{ paid_names|join(' · ') }})은 4K 웃돈이 붙습니다 — 월 합계 <strong>{{ monthly|won }}</strong>, 한 해 <strong>{{ (monthly * 12)|won }}</strong>.</p>
+    <p>· <a href="/facts/3">숨은 사실: 7곳 고객센터를 다 읽었습니다 →</a></p>
+  </div>
+
+  <h2 class="sec-title" id="r-cards-title">AI가 4K를 내세운 서비스 — 이 화면에서</h2>
+  {% if services %}
+  <ol class="svc-list" id="r-cards" aria-labelledby="r-cards-title">
+    {% for s in services %}
+    <li class="svc" data-service="{{ s.name }}" id="svc-{{ s.key }}">
+      <p class="svc-head"><strong class="svc-name">{{ s.name }}</strong> · AI {{ s.of_models }}곳 중 <b>{{ s.models }}곳</b>이 4K를 이유로 듦 · 4K 웃돈 월 <b>{{ s.diff|won }}</b> · <a class="svc-link" href="{{ s.genrank_url }}" target="_blank" rel="noopener">출처 질문 ↗</a></p>
+      <p class="svc-sub">{{ s.fourk_plan }} {{ s.fourk_price|won }} − {{ s.base_plan }} {{ s.base_price|won }} · {{ s.price_note }} · 4K 답변 {{ s.responses }}편 · “{{ s.question }}”</p>
+      <p class="svc-official">공식 고객센터: <strong>{{ s.mobile_4k_label }}</strong> — “{{ s.mobile_quote }}” <a href="{{ s.mobile_url }}" target="_blank" rel="noopener">공식 안내 ↗</a></p>
+      <div class="svc-actions">
+        {% if s.diff > 0 %}
+        <a class="act" href="{{ s.change_url }}" target="_blank" rel="noopener" data-lowpath="{{ s.key }}">스탠다드로 낮추기 ↗</a>
+        <a class="act" href="/ics/{{ s.key }}?day=25" download data-ics="{{ s.key }}">결제 전날 밤 .ics</a>
+        <p class="steps"><span class="step"><b>1</b> {{ s.change_steps[0] }}</span> <span class="step"><b>2</b> {{ s.change_steps[1] }}</span> <span class="step"><b>3</b> {{ s.change_steps[2] }}</span></p>
+        {% else %}
+        <a class="act" href="/ics/{{ s.key }}?day=25" download data-ics="{{ s.key }}">결제 전날 밤 .ics</a>
+        <p class="steps">{{ s.price_note }} — 4K 웃돈 없음. <a href="/s/{{ s.key }}/">{{ s.name }} 공식 안내 보기 →</a></p>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty-state" role="status" id="r-no-services">
+    <p class="empty-title">아직 이번 주 4K를 내세운 서비스가 없습니다</p>
+    <p class="empty-body">GenRank.com이 새 측정 주를 발표하면 AI가 4K를 이유로 든 서비스가 이 자리에 채워집니다. 지금은 문제 5판과 화면 화소 비교를 먼저 써 보세요.</p>
+  </div>
+  {% endif %}
+  <p class="cards-foot">출처 질문 링크는 모두 <strong>GenRank.com/ko-kr/q/질문</strong> 원문 페이지로 갑니다. 4K 웃돈은 공식 요금표의 가장 낮은 4K 요금제 − 그 아래 요금제이며, 공식 안내 확인일은 2026-12-23입니다.</p>
+
+  <form class="mine" id="mine-form" method="get" action="/r/{{ score }}-{{ w }}x{{ h }}" aria-labelledby="mine-title">
+    <h2 id="mine-title">내가 내는 4K 요금제</h2>
+    <p class="mine-lead">쓰는 서비스를 고르고 [고른 요금제로 다시 계산]을 누르면 서버가 4K 웃돈 합계를 다시 계산합니다.</p>
+    {% if seed %}<input type="hidden" name="k" value="{{ seed }}">{% endif %}
+    <div class="chips">
+      {% for s in services %}
+      <label class="chip{% if s.key in mine_keys %} is-on{% endif %}">
+        <input type="checkbox" name="mine" value="{{ s.key }}" data-diff="{{ s.diff }}"{% if s.key in mine_keys %} checked{% endif %}>
+        <span>{{ s.name }} <em>{{ s.diff|won }}</em></span>
+      </label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="act" id="mine-submit">고른 요금제로 다시 계산</button>
+    <p class="mine-sum" id="mine-sum" aria-live="polite">{% if mine_sel %}고른 {{ mine_sel|length }}곳({{ mine_sel|map(attribute='name')|join(' · ') }}): 4K 웃돈 월 합계 <strong>{{ mine_monthly|won }}</strong> → 한 해 <strong>{{ mine_yearly|won }}</strong>. 스탠다드로 낮추면 월 <strong>{{ mine_monthly|won }}</strong> 절약.{% else %}아직 고른 서비스가 없습니다 — 위에서 쓰는 서비스를 고르면 4K 웃돈 월 합계·한 해 합계·절약액이 바뀝니다.{% endif %}</p>
+  </form>
+
+  <div class="acts" id="r-actions">
+    <a class="act" href="{{ card_svg_url }}" download id="r-card-link">결과 그림 저장 (SVG)</a>
+    <a class="act" href="{{ sms_href }}" id="r-sms-link">가족에게 보내기</a>
+    <a class="act" href="/?k={{ seed }}#game">다시 하기 (같은 문제)</a>
+    <a class="act" href="/#game">새 문제로 풀기</a>
+  </div>
+
+  <div class="qr-wrap" id="r-tv">
+    <img id="r-qr-img" src="{{ qr_url }}" width="200" height="200" alt="같은 문제를 TV에서 이어 풀 주소의 QR 코드">
+    <div class="qr-text">
+      <h2>TV에서 이어 풀기</h2>
+      <p class="qr-url" id="r-tv-url">{{ tv_url }}</p>
+      <p class="fine">QR 코드는 이 사이트에서 로컬로 만듭니다(외부 QR 서비스 호출 없음). QR을 TV 브라우저로 열면 같은 문제(k={{ seed }})와 이 화면 성적이 이어집니다.</p>
+    </div>
+  </div>
+
+  <section class="weekly-box" id="r-weekly" aria-labelledby="r-weekly-title">
+    <h2 class="sec-title" id="r-weekly-title">이번 주 AI가 새로 4K를 내세운 서비스</h2>
+    <p class="weekly-lead">측정 주 <strong>{{ fourk.weekly.latest_week }}</strong> · 지난주 {{ fourk.weekly.previous_week }} 대비 —
+      {% if fourk.weekly.new_services %}새로 <strong>{{ fourk.weekly.new_services|join(' · ') }}</strong>{% else %}새로 4K를 내세운 서비스 없음{% endif %}{% if fourk.weekly.dropped_services %} · 빠진 서비스 {{ fourk.weekly.dropped_services|join(' · ') }}{% endif %}.</p>
+    <p class="weekly-lead">이번 주 영상 스트리밍 질문 {{ fourk.questions|length }}개 × AI {{ models|length }}곳 = {{ fourk.weekly.latest_counts.responses }}답변 중 4K 언급 <strong>{{ fourk.weekly.latest_counts.hits }}편</strong> · 기기 조건 {{ fourk.weekly.latest_counts.device }}편. 지난주는 {{ fourk.weekly.previous_counts.hits }}편 · {{ fourk.weekly.previous_counts.device }}편.</p>
+    <div class="table-scroll">
+      <table class="spec">
+        <caption>주간 변화 — 영상 스트리밍 질문 7개 × AI 6곳 응답 원문에서 직접 집계 ({{ range_from }} ~ {{ range_to }}, {{ range_weeks }}주)</caption>
+        <thead><tr><th scope="col">측정 주</th><th scope="col">답변</th><th scope="col">4K 언급</th><th scope="col">기기 조건</th><th scope="col">4K를 내세운 서비스</th></tr></thead>
+        <tbody>
+          {% for wr in week_rows %}
+          <tr{% if wr.week == fourk.weekly.latest_week %} class="is-latest"{% endif %}>
+            <th scope="row">{{ wr.week }}</th><td>{{ wr.responses }}</td><td>{{ wr.hits }}</td><td>{{ wr.device }}</td><td>{{ wr.services|join(' · ') or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="foot-links"><a href="/weekly/">이번 주 전체 기록 →</a> · <a href="/facts/3">숨은 사실 #3 →</a> · <a href="/how/">방법·출처·화면 실측표 →</a> · <a href="/s/">서비스 7곳 →</a></p>
+</section>
+{% endif %}
+{% endblock %}

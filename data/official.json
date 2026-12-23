@@ -1,0 +1,224 @@
+{
+  "checked_date": "2026-12-23",
+  "note": "7개 서비스의 공식 고객센터·요금 페이지를 2026-12-23 직접 열어 읽은 값만 적었다. mobile_4k는 공식 페이지가 휴대폰(스마트폰·iPhone·모바일)에서의 4K 시청에 대해 무엇이라고 적어 두었는지의 판정이다: no = 휴대폰에서는 4K가 나오지 않는다고 적힘, yes = 휴대폰에서도 4K가 나온다고 적힘, none = 휴대폰 4K 불가 문구가 없음.",
+  "services": [
+    {
+      "key": "netflix",
+      "name": "넷플릭스",
+      "mobile_4k": "no",
+      "mobile_4k_label": "휴대폰 최고 1080p (4K 불가)",
+      "mobile_url": "https://help.netflix.com/ko/node/23927",
+      "mobile_quote": "iPhone X 및 이후 모델에서는 넷플릭스를 풀 HD(1080p)로 재생할 수 있습니다.",
+      "spec_url": "https://help.netflix.com/ko/node/412",
+      "spec_quote": "각 넷플릭스 멤버십에 따라, 넷플릭스를 동시에 시청할 수 있는 디바이스 수와 고화질(HD), 풀 HD 화질(FHD) 또는 초고화질(UHD)로 시청할 수 있는지 여부가 결정됩니다.",
+      "change_url": "https://www.netflix.com/kr/youraccount",
+      "change_steps": [
+        "netflix.com/kr/youraccount 에 로그인",
+        "멤버십 → 요금제 변경",
+        "스탠다드(1080p·2대) 선택 → 변경 확인"
+      ],
+      "plans": [
+        {"plan": "광고형 스탠다드", "price": 7000, "quality": "1080p FHD", "quality_4k": false, "streams": 2},
+        {"plan": "스탠다드", "price": 13500, "quality": "1080p FHD", "quality_4k": false, "streams": 2},
+        {"plan": "프리미엄", "price": 17000, "quality": "4K UHD + HDR", "quality_4k": true, "streams": 4}
+      ]
+    },
+    {
+      "key": "disney-plus",
+      "name": "디즈니+",
+      "mobile_4k": "no",
+      "mobile_4k_label": "휴대폰 최고 1080p Full HD (4K 불가)",
+      "mobile_url": "https://help.disneyplus.com/ko/article/disneyplus-data-usage",
+      "mobile_quote": "모바일 기기 — Wi-Fi 환경에서만 스트리밍: 영상 화질 1080p Full HD. 스마트 TV와 커넥티드 TV — 자동: 영상 화질 4K UHD & HDR.",
+      "spec_url": "https://help.disneyplus.com/ko/article/disneyplus-data-usage",
+      "spec_quote": "설정에 따라 이용할 수 있는 최대 화질과 음질은 다음과 같습니다. (모바일 기기 최대 1080p Full HD · 스마트 TV 최대 4K UHD & HDR)",
+      "change_url": "https://www.disneyplus.com/ko-kr/account",
+      "change_steps": [
+        "디즈니+ 계정에 로그인",
+        "멤버십 → 구독 관리",
+        "스탠다드(1080p·2대)로 변경"
+      ],
+      "plans": [
+        {"plan": "광고형 스탠다드", "price": 7000, "quality": "1080p Full HD", "quality_4k": false, "streams": 2},
+        {"plan": "스탠다드", "price": 11500, "quality": "1080p Full HD", "quality_4k": false, "streams": 2},
+        {"plan": "프리미엄", "price": 16500, "quality": "4K UHD & HDR", "quality_4k": true, "streams": 4}
+      ]
+    },
+    {
+      "key": "coupang-play",
+      "name": "쿠팡플레이",
+      "mobile_4k": "yes",
+      "mobile_4k_label": "휴대폰에서도 4K 가능 (스포츠 생중계·다시보기 일부)",
+      "mobile_url": "https://www.coupangplay.com/faq",
+      "mobile_quote": "현재 스포츠 다시보기 콘텐츠(하이라이트 및 풀경기 등)는 TV 및 모바일 기기에서 최대 4K 화질로 제공되며, PC 웹의 경우 서비스 안정성을 위해 최대 1080p 화질로 제공되고 있는 점 양해 부탁드립니다.",
+      "spec_url": "https://news.coupang.com/archives/64775/",
+      "spec_quote": "계정 당 최대 5대의 기기를 등록할 수 있으며, 최대 2대의 기기에서 동시 시청이 가능합니다. 와우 회원이 아닌 쿠팡 일반 회원의 경우에는 1대의 기기에서만 시청 가능합니다.",
+      "change_url": "https://www.coupang.com/",
+      "change_steps": [
+        "마이쿠팡 → 와우 멤버십",
+        "와우 멤버십 해지하기 (쿠팡플레이만 따로 해지하는 버튼은 없음)",
+        "해지 신청 완료하기"
+      ],
+      "plans": [
+        {"plan": "일반회원", "price": 0, "quality": "1080p", "quality_4k": false, "streams": 1},
+        {"plan": "와우 포함", "price": 7890, "quality": "최대 4K (스포츠 일부)", "quality_4k": true, "streams": 2}
+      ]
+    },
+    {
+      "key": "wavve",
+      "name": "웨이브",
+      "mobile_4k": "no",
+      "mobile_4k_label": "UHD 시청 기기로 TV만 안내 (휴대폰 4K 불가)",
+      "mobile_url": "https://www.wavve.com/customer/faq",
+      "mobile_quote": "2. UHD 시청이 가능한 디바이스를 확인해 주세요. - UHD 지원하는 LG TV, 삼성 TV, 안드로이드 TV, Apple TV",
+      "spec_url": "https://www.wavve.com/voucher/",
+      "spec_quote": "프리미엄 이용권은 일부 콘텐츠를 최고화질(4K UHD, Dolby, HDR)로 시청할 수 있습니다. 최고화질은 이용하는 기기의 사양, 네트워크 환경 등에 따라 변경될 수 있습니다.",
+      "change_url": "https://www.wavve.com/my/voucher",
+      "change_steps": [
+        "웨이브 MY → 이용권 관리",
+        "이용권 변경",
+        "스탠다드(1080p·2대) 선택"
+      ],
+      "plans": [
+        {"plan": "광고형 스탠다드", "price": 5500, "quality": "FHD", "quality_4k": false, "streams": 2},
+        {"plan": "베이직", "price": 7900, "quality": "HD", "quality_4k": false, "streams": 1},
+        {"plan": "스탠다드", "price": 10900, "quality": "FHD", "quality_4k": false, "streams": 2},
+        {"plan": "프리미엄", "price": 13900, "quality": "최고화질 (4K UHD)", "quality_4k": true, "streams": 4}
+      ]
+    },
+    {
+      "key": "apple-tv",
+      "name": "애플 TV+",
+      "mobile_4k": "yes",
+      "mobile_4k_label": "휴대폰에서도 4K HDR 가능 (iPhone·iPad 기기 사양에 따라)",
+      "mobile_url": "https://support.apple.com/ko-kr/119599",
+      "mobile_quote": "4K, HDR 또는 Dolby Vision 비디오의 재생을 지원하는지 확인하려면 iPhone, iPad 또는 Apple TV의 기술 사양이나 스마트 TV 또는 스트리밍 기기의 기술 사양을 확인하십시오.",
+      "spec_url": "https://support.apple.com/en-us/118239",
+      "spec_quote": "For most content, one subscription allows you to enjoy 6 simultaneous streams. Some titles might be available to stream on fewer devices at the same time.",
+      "change_url": "https://support.apple.com/ko-kr/118428",
+      "change_steps": [
+        "iPhone·iPad 설정 → Apple 계정",
+        "구독 → Apple TV+ 선택",
+        "구독 취소 또는 요금제 변경"
+      ],
+      "plans": [
+        {"plan": "월간(단일)", "price": 6500, "quality": "4K HDR", "quality_4k": true, "streams": 6}
+      ]
+    },
+    {
+      "key": "tving",
+      "name": "티빙",
+      "mobile_4k": "none",
+      "mobile_4k_label": "휴대폰 4K 불가 문구 없음 (지원 디바이스: 모든 디바이스)",
+      "mobile_url": "https://www.tving.com/help/notice/145043",
+      "mobile_quote": "프리미엄 시청 기능 — ① 최대 화질 (4K) 시청 · 지원 디바이스: 모든 디바이스",
+      "spec_url": "https://www.tving.com/help/notice/145043",
+      "spec_quote": "프리미엄 시청 기능 - 2026년 10월 6일(화) 10:00 ~ 2027년 1월 31일(일) 23:59 기간 광고형/베이직/스탠다드 등급 이용권 구독 중인 계정에 프리미엄 시청 기능이 적용 됩니다. ① 최대 화질 (4K) 시청 ② 다운로드 400회 ③ 동시시청 기기 4대",
+      "change_url": "https://www.tving.com/my",
+      "change_steps": [
+        "티빙 MY → 이용권 관리",
+        "이용권 변경",
+        "스탠다드(1080p·2대) 선택"
+      ],
+      "plans": [
+        {"plan": "광고형 스탠다드", "price": 5500, "quality": "1080p FHD (기간 한정 일부 4K)", "quality_4k": false, "streams": 2},
+        {"plan": "베이직", "price": 9500, "quality": "720p HD", "quality_4k": false, "streams": 1},
+        {"plan": "스탠다드", "price": 13500, "quality": "1080p FHD", "quality_4k": false, "streams": 2},
+        {"plan": "프리미엄", "price": 17000, "quality": "1080p + 4K (일부 콘텐츠)", "quality_4k": true, "streams": 4}
+      ]
+    },
+    {
+      "key": "youtube-premium",
+      "name": "유튜브",
+      "mobile_4k": "none",
+      "mobile_4k_label": "휴대폰 4K 불가 문구 없음 (VP9 지원 기기에서 화질 선택)",
+      "mobile_url": "https://support.google.com/youtube/answer/91449?co=GENIE.Platform%3DAndroid&hl=ko",
+      "mobile_quote": "참고: YouTube Premium에서는 Apple 휴대전화와 태블릿에서 1080p Premium으로 동영상을 시청할 수 있습니다. … 일부 고화질 형식(예: 1080p, 4K)은 최신 동영상 압축 기술(VP9)을 지원하지 않는 일부 기기에서는 사용하지 못할 수도 있습니다.",
+      "spec_url": "https://support.google.com/youtube/answer/3306741?hl=ko",
+      "spec_quote": "Chromecast Ultra를 사용하거나 관련 기능을 지원하는 스마트 TV 또는 Android TV에서 YouTube 앱을 사용하여 4K UHD 화질로 구매한 동영상을 시청할 수 있습니다.",
+      "change_url": "https://www.youtube.com/paid_memberships",
+      "change_steps": [
+        "youtube.com/paid_memberships → 멤버십 관리",
+        "비활성화 → 계속 → 사유",
+        "예, 취소합니다"
+      ],
+      "plans": [
+        {"plan": "프리미엄", "price": 14900, "quality": "4K (무료 화질 — 프리미엄과 무관)", "quality_4k": true, "streams": null}
+      ]
+    }
+  ],
+  "mismatches": [
+    {
+      "id": "m1",
+      "service": "디즈니+",
+      "week": "2026-11-22",
+      "slug": "video-streaming-apps-ko",
+      "question": "영상 스트리밍 앱 추천",
+      "model": "google/gemini-3.5-flash-lite",
+      "quote": "기본 요금제에서도 고화질(4K UHD) 감상이 비교적 유연하다는 장점이 있습니다.",
+      "claimed": "기본 요금제 = 4K UHD",
+      "official": "광고형 스탠다드·스탠다드 최대 1080p Full HD. 4K UHD & HDR은 프리미엄만.",
+      "official_url": "https://help.disneyplus.com/ko/article/disneyplus-data-usage"
+    },
+    {
+      "id": "m2",
+      "service": "디즈니+",
+      "week": "2026-12-13",
+      "slug": "video-streaming-apps-families-kids-ko",
+      "question": "가족·아이와 볼 영상 스트리밍 앱",
+      "model": "anthropic/claude-haiku-5.5",
+      "quote": "디즈니+는 모든 요금제에서 4명이 동시에 시청할 수 있습니다.",
+      "claimed": "모든 요금제 동시 시청 4명",
+      "official": "광고형 스탠다드·스탠다드 2대, 프리미엄 4대.",
+      "official_url": "https://help.disneyplus.com/ko/article/disneyplus-data-usage"
+    },
+    {
+      "id": "m3",
+      "service": "티빙",
+      "week": "2026-11-08",
+      "slug": "video-streaming-apps-offer-value-subscription-price-ko",
+      "question": "가성비 영상 스트리밍 구독",
+      "model": "serpapi/naver-ai-mode",
+      "quote": "티빙 | 스탠다드 | 9,500원 | 고화질, 동시 시청 1대",
+      "claimed": "스탠다드 9,500원 · 동시 시청 1대",
+      "official": "스탠다드 13,500원 · 동시 시청 2대(2026-10-06~2027-01-31 기간 한정 4대). 9,500원·1대는 베이직.",
+      "official_url": "https://www.tving.com/help/notice/145043"
+    },
+    {
+      "id": "m4",
+      "service": "쿠팡플레이",
+      "week": "2026-12-06",
+      "slug": "entertainment-videostreaming-best-general",
+      "question": "영상 스트리밍 앱 종합 추천",
+      "model": "anthropic/claude-haiku-5.5",
+      "quote": "쿠팡플레이 | 쿠팡 와우 멤버십 포함 | 최대 4명 | 4K UHD (일부)",
+      "claimed": "와우 최대 4명 동시 시청",
+      "official": "계정당 최대 2대 동시 시청(와우 회원). 일반 회원은 1대.",
+      "official_url": "https://news.coupang.com/archives/64775/"
+    },
+    {
+      "id": "m5",
+      "service": "쿠팡플레이",
+      "week": "2026-10-25",
+      "slug": "entertainment-videostreaming-best-general",
+      "question": "영상 스트리밍 앱 종합 추천",
+      "model": "serpapi/naver-ai-mode",
+      "quote": "쿠팡플레이 | 와우 멤버십 포함 7,890원 | FHD | 2명",
+      "claimed": "와우 최대 화질 FHD",
+      "official": "와우 회원은 스포츠 생중계·다시보기 등 일부 콘텐츠를 최대 4K로 시청.",
+      "official_url": "https://www.coupangplay.com/faq"
+    },
+    {
+      "id": "m6",
+      "service": "넷플릭스 · 디즈니+",
+      "week": "2026-11-08",
+      "slug": "video-streaming-apps-families-kids-ko",
+      "question": "가족·아이와 볼 영상 스트리밍 앱",
+      "model": "serpapi/naver-ai-overview",
+      "quote": "Amazon Prime Video, Netflix, Disney+ 등은 iOS, Android, Fire OS 등 다양한 기기에서 HD 또는 4K 화질로 시청이 가능합니다.",
+      "claimed": "iOS·Android 기기에서 4K 화질 시청 가능",
+      "official": "넷플릭스는 iPhone·iPad 최대 1080p, 디즈니+는 모바일 기기 최대 1080p Full HD.",
+      "official_url": "https://help.netflix.com/ko/node/23927"
+    }
+  ]
+}

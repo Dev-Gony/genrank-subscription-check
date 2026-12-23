@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block content %}
+<article class="page fact-page" id="fact-{{ n }}">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><a href="/facts/">숨은 사실</a><span>/</span><span aria-current="page">#{{ n }}</span></nav>
+  <p class="kicker">숨은 사실 #{{ n }} — 462편 원문 × 공식 고객센터 대조 · 확인일 {{ f.checked_date or facts.checked_date }}</p>
+  <h1 class="fact-h">숨은 사실 #{{ n }}</h1>
+  <p class="fact-big" id="fact-sentence">{{ f.sentence }}</p>
+
+  <div class="fact-method">
+    {% if n == 1 %}
+    <p class="fine"><strong>세는 규칙:</strong> {{ f.rule }} 원문 462편 = 영상 스트리밍 질문 7개 × 9주({{ source.range.from }}~{{ source.range.to }}) × AI 6곳 응답 원문이 있는 답변.</p>
+    {% elif n == 2 %}
+    <p class="fine">4K 웃돈 = 가장 낮은 4K 요금제 − 그 바로 아래 요금제(월). 4K에 웃돈이 없는 3곳은 요금제 구분 없이 4K이거나 4K 화질이 무료입니다. 웃돈이 붙는 4곳 월 합계 {{ f.monthly|won }} × 12개월 = 한 해 {{ f.yearly|won }}.</p>
+    {% elif n == 3 %}
+    <p class="fine">7곳({{ f.official_table|map(attribute='name')|join(', ') }})의 공식 고객센터·도움말 페이지를 {{ f.checked_date }} 직접 열어 읽고, "휴대폰에서 4K가 나오지 않는다"고 적어 둔 곳을 셌습니다: <strong>{{ f.official_no_mobile }}곳</strong>({{ f.official_no_mobile_names|join(', ') }}). 그 서비스를 4K로 권한 답 = 462편 중 4K 문장이 그 서비스에 연결된 답 {{ f.recommended_responses }}편(서로 다른 답). 그중 휴대폰에서 4K가 나오지 않는다고 말한 답은 <strong>{{ f.mentioned_limit }}편</strong>입니다.</p>
+    {% elif n == 4 %}
+    <p class="fine">주(週)마다 응답 원문에서 4K 문장이 서비스에 연결된 답을 셌습니다. 9주 = {{ f.week_labels|join(', ') }}. {{ f.latest_week }} 주에 4K 문장에서 빠진 서비스: {{ f.dropped|join(', ') or '—' }} / 새로 나온 서비스: {{ f.new|join(', ') or '—' }}.</p>
+    {% elif n == 5 %}
+    <p class="fine"><strong>세는 규칙:</strong> {{ f.rule }} 공식 값은 2026-12-23 각 서비스 공식 고객센터·요금 페이지에서 확인했습니다.</p>
+    {% endif %}
+  </div>
+
+  {% if n == 1 %}
+  <h2>되물은 답 {{ f.count }}편 — 원문 인용</h2>
+  <ol class="ev-list" id="ev-list">
+    {% for it in f['items'] %}
+    <li class="ev">
+      <blockquote class="quote">{{ it.quote }}</blockquote>
+      <span class="ev-meta">{{ it.week }} · “{{ it.question }}” · {{ it.model_short }} · <a href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></span>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% elif n == 2 %}
+  <h2>4K에 웃돈이 없는 {{ f.no_surcharge }}곳</h2>
+  <ul class="ev-list" id="ev-free">
+    {% for s in f.no_surcharge_services %}
+    <li class="ev">
+      <strong>{{ s.name }}</strong> — 4K 웃돈 월 <b>{{ s.diff|won }}</b> · {{ s.price_note }} · <a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a>
+    </li>
+    {% endfor %}
+  </ul>
+  <h2>4K 웃돈이 붙는 {{ f.with_surcharge }}곳 — 월 {{ f.monthly|won }}, 한 해 {{ f.yearly|won }}</h2>
+  <ul class="ev-list" id="ev-paid">
+    {% for s in f.with_surcharge_services %}
+    <li class="ev">
+      <strong>{{ s.name }}</strong> — {{ s.fourk_plan }} {{ s.fourk_price|won }} − {{ s.base_plan }} {{ s.base_price|won }} = 월 <b>{{ s.diff|won }}</b> (한 해 {{ (s.diff * 12)|won }}) · <a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="callout">4곳을 다 따르면 화질 값만 한 해 <strong>{{ f.yearly|won }}</strong> — 스탠다드로 낮추면 같은 콘텐츠를 1080p로 봅니다. <a href="/r/4-3840x2160">TV 결과 예시</a> · <a href="/r/2-1179x2556">폰 결과 예시</a></p>
+
+  {% elif n == 3 %}
+  <h2>7곳 공식 고객센터 — 휴대폰 4K 판정</h2>
+  <ul class="ev-list" id="ev-official">
+    {% for row in f.official_table %}
+    <li class="ev official{% if row.mobile_4k == 'no' %} is-no{% endif %}">
+      <p class="ev-head"><strong>{{ row.name }}</strong> — <span class="pill">{{ row.mobile_4k_label }}</span></p>
+      <blockquote class="quote">“{{ row.mobile_quote }}”</blockquote>
+      <span class="ev-meta">공식 안내 <a href="{{ row.mobile_url }}" target="_blank" rel="noopener">{{ row.mobile_url }} ↗</a> · 확인일 {{ row.checked_date }} · <a href="{{ row.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if f.contradictions %}
+  <p class="callout">오히려 {{ f.claimed_mobile_4k }}편은 공식 페이지와 다르게 휴대폰·다른 기기에서도 4K 화질로 시청할 수 있다고 적었습니다.</p>
+  <ul class="ev-list" id="ev-contradiction">
+    {% for c in f.contradictions %}
+    <li class="ev">
+      <blockquote class="quote">{{ c.quote }}</blockquote>
+      <span class="ev-meta">{{ c.week }} · “{{ c.question }}” · {{ c.model_short }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <h2>그 서비스를 4K로 권한 답 {{ f.recommended_responses }}편 — 원문 인용</h2>
+  <p class="fine">이 {{ f.recommended_responses }}편 중 휴대폰에서 4K가 나오지 않는다고 말한 답: <strong>{{ f.mentioned_limit }}편</strong>.</p>
+  <ol class="ev-list" id="ev-list">
+    {% for it in f['items'] %}
+    <li class="ev">
+      <blockquote class="quote">{{ it.quote }}</blockquote>
+      <span class="ev-meta">{{ it.week }} · “{{ it.question }}” · {{ it.model_short }} · {{ it.services|join(' · ') }} · <a href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></span>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% elif n == 4 %}
+  <h2>서비스별 4K 문장 남은 주 수 — 9주 중</h2>
+  <ul class="ev-list" id="ev-services">
+    {% for s in f.services %}
+    <li class="ev">
+      <strong>{{ s.name }}</strong> — {{ f.weeks }}주 중 <b>{{ s.weeks }}주</b>{% if s.week_list %} ({{ s.week_list|join(', ') }}){% endif %} · <a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="table-scroll">
+    <table class="spec">
+      <caption>주별 4K 문장에 연결된 서비스 ({{ f.weeks }}주)</caption>
+      <thead><tr><th scope="col">서비스</th>{% for w in f.week_labels %}<th scope="col">{{ w[5:] }}</th>{% endfor %}<th scope="col">주 수</th></tr></thead>
+      <tbody>
+        {% for s in f.services %}
+        <tr><th scope="row"><a href="{{ s.genrank_url }}" target="_blank" rel="noopener">{{ s.name }} ↗</a></th>
+          {% for w in f.week_labels %}<td>{% if w in s.week_list %}●{% else %}·{% endif %}</td>{% endfor %}
+          <td><strong>{{ s.weeks }}</strong></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="callout">9주 내내 남은 서비스: <strong>{{ f.all_weeks }}곳</strong>. {{ f.latest_week }} 주에 {{ f.dropped|join(', ') }}가 4K 문장에서 빠졌고, {{ f.new|join(', ') }}이 새로 나왔습니다.</p>
+
+  {% elif n == 5 %}
+  <h2>공식 요금표와 다른 {{ f.count }}건</h2>
+  <ol class="ev-list" id="ev-mismatch">
+    {% for m in f['items'] %}
+    <li class="ev">
+      <p class="ev-head"><strong>{{ m.service }}</strong> — AI가 적은 값: <b>{{ m.claimed }}</b></p>
+      <blockquote class="quote">{{ m.quote }}</blockquote>
+      <p class="ev-official">공식: {{ m.official }} <a href="{{ m.official_url }}" target="_blank" rel="noopener">공식 안내 ↗</a></p>
+      <span class="ev-meta">{{ m.week }} · “{{ m.question }}” · {{ m.model_short }} · <a href="{{ m.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+
+  <nav class="fact-nav" aria-label="숨은 사실 목록">
+    {% for x in all_facts %}{% if x.current %}<strong>#{{ x.n }}</strong>{% else %}<a href="/facts/{{ x.n }}">#{{ x.n }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
+    <p class="fine">숨은 사실은 모두 data/facts.json 과 data/official.json 에 저장된 실측값이며, 화면은 그 스냅샷을 서버에서 그립니다.</p>
+  </nav>
+  <p class="foot-links"><a href="/">다섯 판 풀기 →</a> · <a href="/r/2-1179x2556">폰 결과 예시 →</a> · <a href="/how/">방법·출처 →</a></p>
+</article>
+{% endblock %}

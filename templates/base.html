@@ -11,7 +11,7 @@
 <meta property="og:site_name" content="{{ app_name }}">
 <meta property="og:title" content="{{ meta.title }}">
 <meta property="og:description" content="{{ meta.description }}">
-<meta property="og:image" content="{{ site_url }}{{ meta.og_image }}">
+<meta property="og:image" content="{{ meta.og_image if meta.og_image.startswith('http') else site_url ~ meta.og_image }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{{ meta.title }} — {{ app_name }} ({{ week_start }} 주차 · 출처: GenRank.com)">
@@ -20,8 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ meta.title }}">
 <meta name="twitter:description" content="{{ meta.description }}">
-<meta name="twitter:image" content="{{ site_url }}{{ meta.og_image }}">
-<meta name="twitter:image:alt" content="{{ meta.title }}">
+<meta name="twitter:image" content="{{ meta.og_image if meta.og_image.startswith('http') else site_url ~ meta.og_image }}">
 <meta name="author" content="김권이">
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/static/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,24 +36,15 @@
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 {% block masthead %}
 <header class="masthead">
-  <div class="masthead-top">
-    <a class="wordmark" href="/">
-      <span class="wordmark-title">{{ app_name }}</span>
-      <span class="wordmark-sub">{{ app_tagline }}</span>
-    </a>
+  <div class="masthead-in">
+    <a class="brand" href="/">보이는 만큼만</a>
     <nav class="site-nav" aria-label="주요 메뉴">
-      <a href="/" {% if page == 'home' %}aria-current="page"{% endif %}>오늘의 숙제</a>
-      <a href="/cards/" {% if page == 'cards' %}aria-current="page"{% endif %}>숙제 카드</a>
-      <a href="/weekly/" {% if page == 'weekly' %}aria-current="page"{% endif %}>주간 기록</a>
-      <a href="/s/" {% if page == 'subs' %}aria-current="page"{% endif %}>구독 16</a>
-      <a href="/how/" {% if page == 'how' %}aria-current="page"{% endif %}>방법·출처</a>
+      <a href="/" {% if page == 'home' %}aria-current="page"{% endif %}>다섯 판</a>
+      <a href="/how/" {% if page == 'how' %}aria-current="page"{% endif %}>방법</a>
+      <a href="/facts/3" {% if page == 'facts' %}aria-current="page"{% endif %}>숨은 사실</a>
+      <a href="/s/" {% if page == 'services' %}aria-current="page"{% endif %}>서비스</a>
+      <a href="/weekly/" {% if page == 'weekly' %}aria-current="page"{% endif %}>주간</a>
     </nav>
-  </div>
-  <div class="dateline">
-    <span>오늘 {{ today_ko }}</span>
-    <span>측정 주 {{ week_start }} ({{ week_label }})</span>
-    <span>GenRank.com 방법론 v{{ methodology_version }}</span>
-    <a href="{{ genrank_home }}" target="_blank" rel="noopener">출처: GenRank.com</a>
   </div>
 </header>
 {% endblock %}
@@ -63,18 +53,18 @@
 </main>
 {% block footer %}
 <footer class="site-footer">
-  <p class="footer-brand">{{ app_name }} <span>{{ app_tagline }}</span></p>
-  <p class="footer-line">순위·언급률·대안·인용 출처는 GenRank.com API v2의 {{ week_start }} 주차 측정값(방법론 v{{ methodology_version }})으로 계산했습니다. {{ rank_disclaimer }}</p>
+  <p class="footer-brand">보이는 만큼만 <span>AI가 권한 4K 요금제, 이 화면에서 4K를 맞힐 수 있는지 다섯 판</span></p>
+  <p class="footer-line">4K 집계는 GenRank.com API v2의 영상 스트리밍 질문 7개 × 최근 9주 응답 원문({{ week_start }} 주차 측정 · 방법론 v{{ methodology_version }})에서 계산했습니다. {{ rank_disclaimer }}</p>
   <p class="footer-links">
     <a href="{{ genrank_home }}" target="_blank" rel="noopener">GenRank.com</a>
     <a href="{{ genrank_methodology }}" target="_blank" rel="noopener">측정 방법론</a>
     <a href="{{ genrank_api_docs }}" target="_blank" rel="noopener">API 문서</a>
-    <a href="/how/">이 도구의 방법·출처</a>
-    <a href="/bundle">번들 계산기 (v6)</a>
-    <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 (YouTube)</a>
+    <a href="/how/">방법·출처</a>
+    <a href="/facts/3">숨은 사실</a>
+    <a href="/weekly/">주간 기록</a>
+    <a href="/api/fourk">/api/fourk</a>
   </p>
   <p class="footer-fine">만든 사람 김권이 (참가 번호 0252) · GenRank.com 공모전 2027 개발 트랙 출품작 · 스냅샷 {{ edition.generated_at[:16].replace('T', ' ') }} KST</p>
-  <p class="edition-status" id="edition-status" aria-live="polite">저장된 스냅샷: {{ week_start }} 주 ({{ week_label }}) · GenRank.com 최신 주 확인 중…</p>
 </footer>
 {% endblock %}
 {% block scripts %}{% endblock %}

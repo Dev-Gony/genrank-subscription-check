@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.vercel.com"
 PROJECT = os.environ.get("VERCEL_PROJECT") or "nae-gudok-jeomgeom"
 
-INCLUDE_FILES = ["vercel.json", "requirements.txt", "app.py", "README.md"]
+INCLUDE_FILES = ["vercel.json", "requirements.txt", "app.py", "README.md", "CREDITS.md", "docs/phone-audit.md"]
 INCLUDE_DIRS = ["api", "genrank", "templates", "static", "data"]
 EXCLUDE_NAMES = {".DS_Store", "__pycache__", ".env", "raw"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".tmp", ".log"}

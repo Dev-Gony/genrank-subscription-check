@@ -1,167 +1,138 @@
 {% extends "base.html" %}
 {% block content %}
-<nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">방법·출처</span></nav>
-<header class="cat-hero">
-  <p class="kicker">방법·출처·API·개인정보</p>
-  <h1>이 도구는 어떻게 데이터를 쓰나</h1>
-  <p class="lede"><strong>보이는 만큼만</strong>은 GenRank.com API v2의 영상 스트리밍 질문 7개 × 최근 9주 응답 원문(462편)에서 4K류 표현이 든 문장(60편 · 장점 서술 52편 · 기기 조건 10편)을 뽑고, 같은 장면을 4K와 1080p로 각각 리샘플링해 이 화면 화소에 1:1로 그린 다섯 판입니다. 이 페이지 아래의 v7·v6·v5 설명은 같은 저장소에서 계속 동작하는 이전 버전(/cards/ · /weekly/ · /bundle)의 방법입니다.</p>
-  <p class="source-line">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
-</header>
+<article class="page" id="how">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">방법·출처</span></nav>
+  <p class="kicker">방법·출처·화면 실측표·한계</p>
+  <h1>이 도구는 이렇게 계산하고, 이렇게 보입니다</h1>
+  <p class="lede"><strong>보이는 만큼만</strong>은 GenRank.com API v2의 영상 스트리밍 질문 7개 × 최근 {{ fourk.range.weeks|default(9) }}주 응답 원문({{ fourk.totals.responses }}편)에서 4K류 표현이 든 문장({{ fourk.totals.hits }}편 · 장점 서술 {{ fourk.totals.feature }}편 · 기기 조건 {{ fourk.totals.device }}편)을 뽑고, 같은 장면을 4K와 1080p로 만들어 이 화면 화소에서 다섯 판으로 맞혀 보는 도구입니다. 측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ edition.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
 
-<section class="sheet" id="v8-method">
-  <div class="sheet-head"><span class="num">00</span><h2>v8 — 「보이는 만큼만」은 어떻게 계산하나</h2><span class="sheet-note">GenRank.com {{ week_start }} · 영상 스트리밍 질문 7개 × 9주</span></div>
-  <ul class="how-list">
-    <li><strong>4K 문장 추출:</strong> <code>/questions/{slug}/results?week=</code>의 <code>response_text</code>에서 URL을 지우고 <code>4K|UHD|초고화질|HDR|돌비</code>가 든 문장을 뽑습니다 → 462편 중 60편.</li>
-    <li><strong>서비스 귀속·장점 판정:</strong> 같은 줄(또는 바로 위 3줄 문맥)의 서비스 이름으로 귀속 → 55편 연결, 그중 지원·화질·요금제·프리미엄 같은 표현이 있는 52편을 ‘4K를 장점으로 들음’으로 셈.</li>
-    <li><strong>시청 기기를 묻거나 조건으로 단 답:</strong> “TV 대화면으로 보려면”, “주로 시청하는 기기(스마트폰·PC·스마트TV)를 알려주시면”, “실제 시청 환경이 4K를 지원하는지 확인” 같은 문장 → 10편 (나머지 50편은 화면을 묻지 않음).</li>
-    <li><strong>서비스 카드:</strong> AI 6곳 중 그 서비스의 4K를 언급한 모델 수(내림차순) · 4K 웃돈 = 가장 낮은 4K 요금제 − 그 아래 요금제(<code>genrank/fourk.py</code> <code>FOURK_PRICES</code>, 공식 요금표 {{ checked_day }} 확인) · 카드마다 <code>https://www.genrank.com/ko-kr/q/{슬러그}</code> 질문 원문 링크.</li>
-    <li><strong>화질 시험지:</strong> <code>scripts/make_scenes.py</code>가 수학 규칙으로 만든 3840×2160 장면 5종(외부 사진 없음 · 저작권 0). 브라우저가 4K 원본을 1920×1080으로 리샘플링하고, 캔버스를 <code>CSS 크기 × devicePixelRatio</code> 화소 그대로(390×220×3 = 1170×660) 가운데를 잘라 1:1로 그립니다 — 해상도만 다릅니다.</li>
-    <li><strong>문제 5판:</strong> 시드(<code>?k=</code>) → FNV-1a → mulberry32 → 장면 순서와 판마다 A/B 중 4K인 쪽을 정합니다(같은 시드 = 같은 문제). <code>?s=&lt;0~5&gt;</code>로 결과를 바로 열고 <code>?dev=phone|laptop|tv</code>로 성적표 칸을 정합니다.</li>
-    <li><strong>화면 판정·확률:</strong> 화면 화소 = <code>screen.width × dpr × screen.height × dpr</code> 를 4K 8,294,400화소와 비교, <code>(dynamic-range: high)</code> HDR 지원 여부 표시. 찍어서 4판 이상 맞힐 확률 = 이항분포 <code>P(X≥4)=18.75%</code> → “19%”.</li>
-    <li><strong>QR:</strong> <code>genrank/qr.py</code>(순수 파이썬 · ISO/IEC 18004 바이트 모드 · EC L · 버전 1~5)가 <code>/qr.svg?d=</code>로 로컬 생성.</li>
-    <li><strong>주간 자동 갱신:</strong> Vercel Cron(매일 04:00 KST) → <code>/api/cron/weekly-edition</code> → 새 측정 주면 에디션과 <code>fourk.json</code>(최신 주 합산 · 지난 8주 유지)을 다시 계산. “이번 주 AI가 새로 4K를 내세운 서비스”를 지난주와 비교합니다.</li>
-    <li><strong>개인정보:</strong> 로그인·입력 없음. 성적표·누적은 브라우저 localStorage(<code>bokm-v8</code>)와 주소 파라미터로만 다뤄 서버에 저장하지 않습니다.</li>
-  </ul>
-</section>
+  <section class="sheet" id="how-numbers">
+    <h2>숨은 사실 5개 — 462편 원문과 7곳 고객센터 대조</h2>
+    <ul class="ev-list">
+      <li class="ev"><a href="/facts/1">#1</a> — {{ facts.facts['1'].sentence if facts.facts and facts.facts['1'] else '' }}</li>
+      <li class="ev"><a href="/facts/2">#2</a> — {{ facts.facts['2'].sentence if facts.facts and facts.facts['2'] else '' }}</li>
+      <li class="ev"><a href="/facts/3">#3</a> — {{ facts.facts['3'].sentence if facts.facts and facts.facts['3'] else '' }}</li>
+      <li class="ev"><a href="/facts/4">#4</a> — {{ facts.facts['4'].sentence if facts.facts and facts.facts['4'] else '' }}</li>
+      <li class="ev"><a href="/facts/5">#5</a> — {{ facts.facts['5'].sentence if facts.facts and facts.facts['5'] else '' }}</li>
+    </ul>
+    <p class="fine">각 문장의 근거 답변 목록·원문 인용·GenRank.com 질문 링크·공식 고객센터 URL과 인용문은 <code>/facts/1</code>~<code>/facts/5</code>에 있습니다. 숫자는 <code>scripts/build_facts.py</code>가 <code>data/facts.json</code>에 저장한 실측값만 씁니다.</p>
+  </section>
 
-<section class="sheet" id="v7-method">
-  <div class="sheet-head"><span class="num">00</span><h2>v7 — 「다녀왔습니다」는 어떻게 계산하나</h2><span class="sheet-note">GenRank.com {{ week_start }} · 공식 요금표 {{ checked_day }} 확인</span></div>
-  <ul class="how-list">
-    <li><strong>입력(사용자):</strong> 없음. 첫 화면의 판정 카드는 모두 GenRank.com API 원문에서 계산됩니다. 사용자는 [다음 숙제 →]로 카드를 넘기거나, 쓰는 구독을 골라 그 구독에 붙은 숙제만 추립니다(선택은 브라우저 localStorage에만 저장).</li>
-    <li><strong>확인 요청 문장:</strong> <code>response_text</code>를 줄·문장 단위로 나눠 <code>확인하세요|확인해 보세요|확인하시기|확인 바라|확인해 주세요|확인하십시오</code>(39편·48문장) · <code>확인하는/확인하시는 것이/게 좋</code>(21편·22문장) · <code>참고하세요</code> 패밀리(1편) · <code>공식 홈페이지</code>(2편·3문장)를 찾습니다 → 합집합 53편·74문장, 모델별 Claude 25 · ChatGPT 9 · 네이버 AI탭 9 · Gemini 4 · 구글 AI 개요 4 · 네이버 AI 브리핑 2. <code>문의하세요</code>는 0편.</li>
-    <li><strong>가격 대조:</strong> 문장 속 <code>N원</code>(<code>7천890원</code> 축약 포함)을 가장 가까운 서비스 이름에 귀속시켜 <code>genrank/bundles.py</code> 공식 등급·번들 금액과 비교합니다. 맞음(공식가와 같은 금액) 135건 · 확인 불가(할인·연간·학생·듀오·묶음·타 상품·해외가 문맥) 41건 · 다름 12건.</li>
-    <li><strong>다름 12건의 검증:</strong> 자동 파싱이 뽑은 후보에 대해 사람이 원문 문장·공식가를 교차 확인한 목록이며, 요청마다 ① 원문 안에 그 문장이 있는지 ② 공식가가 정말 요금표 값인지(<code>bundles.SERVICES</code> 등급 또는 <code>bundles.OPTIONS</code> 금액)를 검사합니다. 문장이 사라진 새 주차에는 카드가 자동으로 빠집니다.</li>
-    <li><strong>해지 경로 안내 유무:</strong> <code>해지|구독 취소|취소 방법|요금제 관리|멤버십 관리</code>가 있는 응답 → 17편(10%).</li>
-    <li><strong>주간 자동 갱신:</strong> Vercel Cron(매일 04:00 KST) → <code>/api/cron/weekly-edition</code> → 새 측정 주면 <code>/questions/{slug}/results</code>의 <code>response_text</code>까지 다시 받아 <code>edition.json</code>을 쓰고, 숙제 카드·통계를 다시 계산합니다.</li>
-  </ul>
-</section>
+  <section class="sheet" id="how-method">
+    <h2>계산 방법</h2>
+    <div class="how-grid">
+      <p><strong>4K 문장 추출</strong> — <code>/questions/{slug}/results?week=</code>의 <code>response_text</code>에서 URL을 지우고 <code>4K|UHD|초고화질|HDR|돌비</code>가 든 문장을 뽑습니다 → {{ fourk.totals.responses }}편 중 {{ fourk.totals.hits }}편.</p>
+      <p><strong>서비스 귀속·장점 판정</strong> — 같은 줄(또는 바로 위 3줄 문맥)의 서비스 이름으로 귀속 → {{ fourk.totals.mapped }}편 연결, 그중 지원·화질·요금제·프리미엄 같은 표현이 있는 {{ fourk.totals.feature }}편을 ‘4K를 장점으로 들음’으로 셈.</p>
+      <p><strong>시청 기기를 묻거나 조건으로 단 답</strong> — “TV 대화면으로 보려면”, “주요 시청 기기를 알려주시면” 같은 문장 → {{ fourk.totals.device }}편. 숨은 사실 #1의 ‘되물은 답’은 그보다 좁은 규칙(기기·시청 환경 + 알려 달라는 말)으로 {{ facts.facts['1'].count if facts.facts and facts.facts['1'] else '—' }}편을 셉니다.</p>
+      <p><strong>서비스 카드</strong> — AI 6곳 중 그 서비스의 4K를 언급한 모델 수(내림차순) · 4K 웃돈 = 가장 낮은 4K 요금제 − 그 아래 요금제(<code>genrank/fourk.py</code> <code>FOURK_PRICES</code>). 카드마다 <code>https://www.genrank.com/ko-kr/q/{슬러그}</code> 질문 원문 링크.</p>
+      <p><strong>화질 시험지</strong> — 만든 사람이 직접 찍은 사진 3장(고양이와 붉은 잎·회색 벽, 철망 너머 기차 선로, 순천역 간판)을 16:9로 잘라 3840×2160으로 리샘플링하고 EXIF·메타데이터를 지운 장면 5종(<code>scripts/build_scenes.py</code> · <code>CREDITS.md</code>). 브라우저가 4K 원본을 1920×1080으로 리샘플링하고, 캔버스를 <code>CSS 크기 × devicePixelRatio</code> 화소 그대로 가운데를 잘라 1:1로 그립니다 — 해상도만 다릅니다.</p>
+      <p><strong>문제 5판</strong> — 시드(<code>?k=</code>) → FNV-1a → mulberry32 → 장면 순서와 판마다 A/B 중 4K인 쪽을 정합니다(같은 시드 = 같은 문제). 다섯 판이 끝나면 <code>/r/&lt;맞힌 수&gt;-&lt;가로&gt;x&lt;세로&gt;</code>(화면의 실제 화소)로 이동합니다.</p>
+      <p><strong>화면 판정·확률</strong> — 화면 화소 = 가로×세로(주소의 <code>w×h</code>)를 4K 8,294,400화소와 비교. 찍어서 4판 이상 맞힐 확률 = 이항분포 <code>P(X≥4)=18.75%</code> → “19%”.</p>
+      <p><strong>QR</strong> — <code>genrank/qr.py</code>(순수 파이썬 · ISO/IEC 18004 바이트 모드 · EC L)가 <code>/qr.svg?data=</code>로 로컬 생성. 외부 QR 서비스 없음.</p>
+    </div>
+  </section>
 
-<section class="sheet" id="bundle-method">
-  <div class="sheet-head"><span class="num">00</span><h2>v6 — 구독 번들 재조합은 어떻게 계산하나</h2><span class="sheet-note">공식 요금표 {{ checked_day }} 확인 · GenRank.com {{ week_start }}</span></div>
-  <ul class="how-list">
-    <li><strong>입력:</strong> 고른 구독(need) · 광고형 허용 · 12개월 약정 포함 여부 · LG U+ VIP 여부 · 결제일 · <strong>GenRank 가중치 w(0~100%)</strong>. 로그인 없이 주소(<code>?go=1&amp;need=…&amp;ai=50</code>)로만 다룹니다.</li>
-    <li><strong>요금 데이터(외부):</strong> 한국 공식 번들 요금제 21종과 단품 요금 {{ checked_day }} 공식 페이지 확인값. 모든 값에 공식 출처 URL을 붙였습니다(아래 표).</li>
-    <li><strong>정확 조합 탐색(DP):</strong> 고른 구독을 모두 덮는 단품·번들 조합을 빠짐없이 탐색(메모이제이션 DP · 배타 그룹: 네이버 멤버십 디지털 콘텐츠는 월 1개)해 목적함수가 가장 작은 조합을 고릅니다. 등급(광고형·베이직·스탠다드·프리미엄)이 요구 등급 이상이어야 덮은 것으로 봅니다.</li>
-    <li><strong>GenRank.com API를 목적함수에 직접 넣기(v6):</strong> GenRank.com API v2 주간 응답의 <strong>mention_rate</strong>(<code>matrix.rate</code>) · <strong>per_1000won</strong>(언급률×100×1,000÷월 요금, 최댓값 8.52로 정규화) · <strong>model_consensus</strong>(<code>mentioned_by ÷ of_models</code>) · <strong>rank_delta</strong>(<code>primary.delta</code> → momentum)로 구독마다 g(k)를 만들고, 경로가 GenRank.com 답변 엔티티에 언급된 정도 m(o)와 합쳐 옵션마다 fit(o)를 계산합니다. 목적함수는 <code>최소화 Σ_o [ price(o) × (1 − w × fit(o)) ]</code> — w가 조절되면 GenRank.com 수치가 최적 조합 자체를 바꿉니다. 예: 예시 구독표에서 w=0%는 LG U+ 유독 더블 스트리밍 연간권(24,400원·경로 언급 0답변)이 67,980원으로 최적, w=50%는 네이버 멤버십 + 넷플릭스 스탠다드 업그레이드(11,400원·‘네이버 플러스’ 5답변) + 유튜브 프리미엄(14,900원·4답변) 69,880원으로 바뀝니다.</li>
-    <li><strong>GenRank.com 교차:</strong> 같은 카테고리를 GenRank.com 주간 1위 브랜드로 채웠을 때의 단품·번들 가격, 그리고 질문 29개 × AI 6곳 = 174답변의 응답별 엔티티에서 센 ‘AI가 부른 번들·통신사’와 공식 요금표를 교차합니다.</li>
-    <li><strong>해지 마찰:</strong> 서비스별 해지 채널·경로·클릭 수·함정(예: 스포티파이는 웹 전용, 유독 더블 스트리밍은 유튜브 직접 결제 중이면 즉시 가입 불가·12개월 약정 할인반환금 3,000원×경과 개월).</li>
-    <li><strong>해지 순서표:</strong> ① 먼저 해지해야 가입되는 것 → ② 새 번들 가입·계정 연결 → ③ 나머지 단품 해지·유지 순으로 정렬하고 클릭 수와 함정을 붙입니다.</li>
-    <li><strong>.ics:</strong> 결제일을 기준으로 새 번들 가입은 이틀 전 밤 10시, 해지 실행은 결제 전날 밤 10시에 울리는 캘린더 파일을 만듭니다.</li>
-  </ul>
-  <div class="table-scroll">
-    <table class="src-table">
-      <caption>공식 요금·해지 규칙 출처 ({{ checked_day }} 확인)</caption>
-      <thead><tr><th scope="col">자료</th><th scope="col">원문 URL</th><th scope="col">확인한 내용</th></tr></thead>
-      <tbody>
-        {% for s in bundle_sources %}
-        <tr><th scope="row">{{ s.name }}</th><td><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></td><td>{{ s.note }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+  <section class="sheet" id="how-questions">
+    <h2>질문 7개 — GenRank.com 원문과 AI 6곳 응답</h2>
+    <ol class="ev-list" id="how-q-list">
+      {% for q in questions %}
+      <li class="ev">
+        <a href="{{ q.genrank_url }}" target="_blank" rel="noopener"><strong>{{ q.text }}</strong> — GenRank.com 질문 ↗</a>
+        <span class="ev-meta">4K 문장 응답 {{ q.hits }}편 / 답변 {{ q.responses }}편 · slug <code>{{ q.slug }}</code> · 이번 주 AI {{ models|length }}곳: {% for m in models %}<a href="{{ q.genrank_url }}" target="_blank" rel="noopener">{{ m.short or m.name }} ↗</a>{% if not loop.last %} · {% endif %}{% endfor %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
 
-<section class="sheet" id="who">
-  <div class="sheet-head"><span class="num">01</span><h2>누가, 언제, 왜 여나</h2></div>
-  <p><strong>여는 순간:</strong> 월급 200만 원대·1인가구 30대 직장인이 매달 카드 결제일 전날 밤 10시, “내일 이거 빠져나가는데 이번 달은 진짜 볼까?” 싶을 때 엽니다.</p>
-  <p><strong>지금까지는:</strong> 카드 앱 명세서를 훑고, 해지할 서비스 이름을 하나씩 검색해 각자 해지 페이지를 찾아 들어갔습니다. 어느 서비스가 아깝고 어느 대안이 있는지는 감으로 정했습니다.</p>
-  <p><strong>이 도구로는:</strong> ① 내일 빠져나갈 금액을 먼저 보고 ② 결제일이 가까운 구독에 <strong>유지 도장·해지 도장·갈아타기 도장</strong>을 찍으면 즉석 판결서 번호·연/5년 누적 절감액·월세/항공권 환산·공유용 판결서 SVG 카드가 바로 바뀌고 ③ 판결 근거는 부속서 A(질문 반전)·B(1,000원당 호명)·C(AI 격차)·D(숨은 중복)·E(구독별 호명 기록)에 원문 링크와 함께 있으며 ④ 결제일 전날 밤 10시 알림(.ics)을 캘린더에 박습니다.</p>
-  <p class="hint">GenRank.com의 순위·언급률은 AI 답변에 브랜드가 나온 빈도를 센 값입니다. 제품의 품질이나 판매 순위가 아닙니다. 최종 결정은 지난달 실제로 쓴 기록과 함께 내가 합니다.</p>
-</section>
+  <section class="sheet" id="how-services">
+    <h2>서비스 7곳 — 4K 실측·공식 요금·고객센터</h2>
+    <div class="table-scroll">
+      <table class="spec">
+        <thead><tr><th scope="col">서비스</th><th scope="col">AI 6곳 중</th><th scope="col">4K 요금제</th><th scope="col">바로 아래 요금제</th><th scope="col">4K 웃돈(월)</th><th scope="col">4K 답변</th><th scope="col">공식 고객센터 — 휴대폰 4K</th><th scope="col">출처 질문</th></tr></thead>
+        <tbody>
+          {% for s in services %}
+          <tr>
+            <th scope="row"><a href="/s/{{ s.key }}/">{{ s.name }}</a></th><td>{{ s.models }}곳</td>
+            <td>{{ s.fourk_plan }} {{ s.fourk_price|won }}</td><td>{{ s.base_plan }} {{ s.base_price|won }}</td>
+            <td>{{ s.diff|won }}</td><td>{{ s.responses }}편</td>
+            <td>{{ s.mobile_4k_label }} · <a href="{{ s.mobile_url }}" target="_blank" rel="noopener">공식 안내 ↗</a></td>
+            <td><a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-<section class="sheet" id="api">
-  <div class="sheet-head"><span class="num">02</span><h2>쓴 GenRank.com API v2 경로</h2><span class="sheet-note">전부 GET · 서버에서만 호출</span></div>
-  <table class="src-table">
-    <thead><tr><th scope="col">API 경로</th><th scope="col">응답 크기</th><th scope="col">화면에서 쓰는 곳</th></tr></thead>
-    <tbody>
-      <tr><th scope="row"><code>GET /categories/{key}/rankings</code></th><td>{{ stats.categories }}개 카테고리 × 50위</td><td>카테고리 순위, 지난주 순위와 순위 변화</td></tr>
-      <tr><th scope="row"><code>GET /categories/{key}/matrix</code></th><td>{{ stats.categories }}개 카테고리 · AI 6곳 × 최근 4주</td><td>구독별 AI별 언급 횟수(몇 번 중 몇 번)와 언급률</td></tr>
-      <tr><th scope="row"><code>GET /categories/{key}/questions</code></th><td>{{ stats.questions }}개 질문</td><td>카테고리 질문 목록과 질문 페이지 목록</td></tr>
-      <tr><th scope="row"><code>GET /categories/{key}/citations</code></th><td>{{ stats.categories }}개 카테고리 × 상위 10개 출처</td><td>카테고리별 자주 인용된 출처</td></tr>
-      <tr><th scope="row"><code>GET /entities/{slug}/overview</code></th><td>구독 {{ stats.presets }}종 + 서비스 본체 2종</td><td>구독별 순위 추이(4주), 함께 불린 서비스, 인용 출처, 질문, 설명</td></tr>
-      <tr><th scope="row"><code>GET /questions/{slug}/results</code></th><td>질문 {{ stats.questions }}개 × AI 6곳</td><td>질문별 AI 6곳 답변·추천 순서·인용 출처·구독별 언급 셀</td></tr>
-      <tr><th scope="row"><code>GET /models</code>, <code>GET /runs</code></th><td>측정 패널 {{ stats.models }}곳 · 최근 완료 주차</td><td>AI 서비스 이름·가중치, 최신 측정 주 확인</td></tr>
-    </tbody>
-  </table>
-  <p class="fineprint">API 문서: <a href="{{ genrank_api_docs }}" target="_blank" rel="noopener">{{ genrank_api_docs }}</a>. 모든 응답에는 출처 표기(<code>출처: GenRank.com</code>)가 붙습니다. 데이터 라이선스에 따라 지수를 전체 재배포·재판매하지 않으며, 화면에 필요한 요약·계산 결과만 보여 줍니다.</p>
-</section>
+  <section class="sheet" id="how-audit">
+    <h2>화면 실측표 — scripts/phone_audit.py 자동 생성</h2>
+    <p class="fine">Playwright(Chromium)로 화면 5개(홈, 결과 폰, 결과 TV, 주간, 빈 결과) × 폭 360·390·430·1280 을 재고 <code>docs/phone-audit.md</code>에 표를 씁니다. 가로 넘침 0px, 최소 글자 11px 이상, 최소 버튼 44px(답 버튼은 56px) 이상을 통과해야 합니다.</p>
+    {% if audit_rows %}
+    <div class="table-scroll">
+      <table class="spec">
+        <caption>docs/phone-audit.md — 화면 | 폭 | 가로 넘침 px | 최소 글자 px | 최소 버튼 높이 px | 첫 버튼 바닥 y | 스크린샷 경로</caption>
+        <thead><tr><th scope="col">화면</th><th scope="col">폭</th><th scope="col">가로 넘침 px</th><th scope="col">최소 글자 px</th><th scope="col">최소 버튼 높이 px</th><th scope="col">첫 버튼 바닥 y</th><th scope="col">스크린샷 경로</th></tr></thead>
+        <tbody>
+          {% for r in audit_rows %}
+          <tr><td>{{ r.screen }}</td><td>{{ r.width }}</td><td>{{ r.overflow }}</td><td>{{ r.min_font }}</td><td>{{ r.min_button }}</td><td>{{ r.first_button_bottom }}</td><td><code>{{ r.shot }}</code></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="fine">아직 <code>docs/phone-audit.md</code>가 없습니다. <code>python3 scripts/phone_audit.py</code>를 실행하면 이 자리에 표가 채워집니다.</p>
+    {% endif %}
+    <p class="fine"><strong>디자인 규칙(테스트로 강제):</strong> CSS에 <code>gradient(</code> 0개, <code>box-shadow</code> 0개, 템플릿에 이모지 0개. 배치는 <code>aspect-ratio: 16 / 9</code>, <code>width: 100%</code>, 버튼 <code>min-height: 56px</code>, <code>@media</code> 360·720·1024, <code>@media (orientation: landscape)</code> 규칙으로 합니다. 종이 <code>#F3EEE4</code> / 먹 <code>#1A1714</code>(15.44:1) · 주홍 <code>#BD3418</code>(4.95:1).</p>
+  </section>
 
-<section class="sheet" id="calc">
-  <div class="sheet-head"><span class="num">03</span><h2>숫자는 이렇게 계산합니다</h2></div>
-  <ul class="how-list">
-    <li><strong>언급률</strong> — 최근 4주 동안 그 카테고리 질문에 대한 AI 6곳의 답변을 모두 센 값(시도 횟수) 중, 그 서비스를 부른 답변 수의 비율. 예: 넷플릭스 131 / 168 = 78%. <em>카테고리 질문 7개 × 6곳 × 4주 = 168번</em></li>
-    <li><strong>AI 6곳 중 N곳</strong> — 6개 AI 서비스 중 최근 4주 답변에서 그 서비스를 한 번이라도 부른 곳의 수.</li>
-    <li><strong>순위 변화</strong> — 이번 측정 주 순위와 지난 측정 주 순위의 차이(▲ = 상승, ▼ = 하락). 새로 들어온 경우 —.</li>
-    <li><strong>함께 불린 서비스</strong> — 그 서비스를 부른 같은 답변에 함께 나온 다른 서비스의 횟수. “대신 부를 수 있는 것들”의 근거로 씁니다.</li>
-    <li><strong>아끼는 돈</strong> — 해지로 고른 구독의 내가 입력한 월 요금 합계(연 = ×12). 갈아타기는 대안 서비스의 기본 요금과의 차액. 입력한 요금은 내가 고친 값이며 서비스의 공식 청구액과 다를 수 있습니다.</li>
-    <li><strong>결제일 계산</strong> — 입력한 결제일을 오늘 날짜와 비교해 다음 결제일·D-day·결제 전날 밤을 계산합니다. .ics 알림은 결제일 자정에 맞추고 2시간 전(전날 밤 10시) 울리게 합니다.</li>
-    <li><strong>가격 기본값</strong> — 2026년 12월 각 서비스 공개 요금을 바탕으로 한 기본값입니다. 결제 전에 공식 가격을 확인하고 내 결제 금액으로 고치세요. 앱스토어 결제는 웹보다 비쌀 수 있습니다.</li>
-    <li><strong>판결서 번호</strong> — 오늘 날짜와 내 구독표·도장(구독·요금·결제일·결정·메모·체크리스트)을 정렬된 JSON으로 직렬화해 FNV-1a 32비트 해시의 아래 4자리를 붙입니다: <code>YYYY-MMDD-XXXX</code>. 같은 날 같은 구독표·도장이면 같은 번호, 도장 하나만 바꿔도 번호가 바뀝니다(서버 Python과 브라우저 JS가 같은 규칙).</li>
-    <li><strong>5년 누적 절감액·환산</strong> — 해지·갈아타기로 아끼는 월 금액 × 60개월. 환산은 예시 기준(월세 60만 원/월, 제주 왕복 항공권 12만 원)으로 나눈 참고값입니다.</li>
-    <li><strong>질문 반전(부속서 A)</strong> — 질문마다 AI 6곳 응답의 엔티티 순위(<code>rank</code>) 1번을 모아, 가장 많은 AI가 1순위로 꼽은 서비스를 셉니다. 카테고리 종합 1위(<code>rankings[0]</code>)가 1순위인 질문이 몇 개인지 세어 비교합니다.</li>
-    <li><strong>1,000원당 AI 호명(부속서 B)</strong> — 언급률(%) × 1,000 ÷ 월 요금(원). 예: 쿠팡플레이 {{ '%.1f'|format(findings.price_map.top.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.top.price }}원 = {{ '%.2f'|format(findings.price_map.top.per_1000) }}%p. ChatGPT Plus {{ '%.1f'|format(findings.price_map.bottom.rate * 100) }}% × 1,000 ÷ {{ findings.price_map.bottom.price }}원 = {{ '%.2f'|format(findings.price_map.bottom.per_1000) }}%p. AI 답변 언급 기준이며 서비스 품질·가치를 말하지 않습니다.</li>
-    <li><strong>AI 격차(부속서 C)</strong> — 같은 카테고리 <code>matrix</code>의 모델별 <code>mentions/trials</code> 중 최고와 최저의 차이(%p).</li>
-    <li><strong>숨은 중복(부속서 D)</strong> — 한 서비스의 요금제에 다른 서비스가 포함된 쌍(유튜브 프리미엄→YouTube Music, 쿠팡 와우→쿠팡플레이)에서 포함된 쪽의 월 요금 × 12를 ‘버리는 돈’으로 계산합니다.</li>
-  </ul>
-</section>
+  <section class="sheet" id="how-sources">
+    <h2>공식 출처 (확인일 {{ facts.checked_date or official.checked_date }})</h2>
+    <div class="table-scroll">
+      <table class="spec">
+        <thead><tr><th scope="col">서비스</th><th scope="col">공식 고객센터 — 휴대폰 4K 안내</th><th scope="col">공식 요금·요금제</th><th scope="col">확인한 내용</th></tr></thead>
+        <tbody>
+          {% for o in official.services %}
+          <tr><th scope="row">{{ o.name }}</th>
+            <td><a href="{{ o.mobile_url }}" target="_blank" rel="noopener">{{ o.mobile_url }} ↗</a></td>
+            <td><a href="{{ o.spec_url }}" target="_blank" rel="noopener">{{ o.spec_url }} ↗</a></td>
+            <td>{{ o.mobile_4k_label }} — “{{ o.mobile_quote }}”</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">공식 요금·요금제 출처: 2026-12-22 확인값(<code>genrank/fourk.py</code> <code>FOURK_PRICES</code>) · 고객센터 인용: {{ facts.checked_date or official.checked_date }} 직접 확인.</p>
+  </section>
 
-<section class="sheet" id="fresh">
-  <div class="sheet-head"><span class="num">04</span><h2>저장·갱신</h2><span class="sheet-note">주간 측정 주에 맞춰</span></div>
-  <ul class="how-list">
-    <li><strong>저장:</strong> GenRank.com API 응답을 정제한 스냅샷을 <code>data/edition.json</code>에 저장해 두고, 화면은 이 스냅샷으로 서버에서 렌더링합니다(검색엔진·첫 HTML에 내용 포함).</li>
-    <li><strong>주간 자동 갱신 (Vercel Cron):</strong> <code>vercel.json</code>의 <code>crons</code>가 매일 04:00 KST(<code>0 19 * * *</code> UTC)에 <code>/api/cron/weekly-edition</code>을 호출합니다. 이 함수는 <code>GET /runs</code>로 GenRank.com 최신 완료 주를 확인하고, 저장 스냅샷보다 새 주면 <strong>같은 API 경로로 에디션을 다시 받아</strong> 캐시의 <code>edition.json</code>에 쓰고, 지금부터 새 주 화면을 서빙합니다. 새 주가 아니면 아무것도 하지 않습니다. <code>CRON_SECRET</code>을 설정하면 Vercel Cron의 <code>Authorization: Bearer</code> 헤더를 검사합니다.</li>
-    <li><strong>수동·개발용:</strong> <code>python3 scripts/fetch_edition.py</code>가 같은 빌더(<code>genrank/edition_builder.py</code>)로 <code>data/edition.json</code>을 새로 만듭니다.</li>
-    <li><strong>실시간 확인:</strong> 화면은 <code>GET /api/edition-status</code>로 최신 완료 주와 스냅샷 주를 비교해 바닥말에 표시합니다(새 주가 있으면 “새 측정 주가 올라왔습니다”, 확인 실패·지연이면 저장 스냅샷으로 계속 보여 준다는 안내). 응답은 ETag와 6시간 캐시로 재사용합니다.</li>
-    <li><strong>스냅샷 현재 상태:</strong> 측정 주 {{ week_start }} · 생성 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 질문 {{ stats.questions }}개 · 구독 {{ stats.presets }}종 · 카테고리 {{ stats.categories }}개</li>
-  </ul>
-  <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a> · <a href="/api/cron/weekly-edition" target="_blank" rel="noopener">주간 갱신 엔드포인트 상태 보기 →</a> · <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 보기 (YouTube) →</a></p>
-</section>
+  <section class="sheet" id="how-limits">
+    <h2>출처와 한계 — 무엇을 시험하고, 무엇을 시험하지 않나</h2>
+    <p><strong>해상도만 시험합니다.</strong> 같은 장면을 3840×2160과 1920×1080으로 만들어 이 화면 화소에서 맞혀 보는 것이며, HDR·비트레이트(압축)·오디오·동시 접속 수·시청 거리·화면 크기는 이 시험에 넣지 않았습니다. 요금제의 별도 가치입니다. 4K 요금제가 낭비라고 말하지 않습니다.</p>
+    <p><strong>사진 원본 해상도 한계:</strong> 직접 촬영한 사진은 1536×2048 휴대폰 사진입니다. 16:9 크롭 뒤 3840×2160으로 리샘플링한 것이므로, 4K 장면의 실제 디테일은 원본 사진 수준입니다. 이 한계를 숨기지 않습니다. 장면 3(순천역 간판)은 하단 주차 차량·번호판 영역을 잘라내고 상단만 썼습니다. 사람 얼굴이 보이는 사진은 쓰지 않았습니다.</p>
+    <p><strong>숫자의 성격:</strong> 462편 · 60편 · 52편 · 10편은 모두 GenRank.com API v2 응답 원문(<code>response_text</code>)에서 규칙으로 센 값이고, 4K 웃돈은 공식 요금표의 가장 낮은 4K 요금제 − 그 아래 요금제입니다. AI 추천 지수는 AI 답변에 브랜드가 나온 빈도이며 제품 품질·판매 순위가 아닙니다. 해지·변경 경로는 2026-12-23 공식 안내 기준이고 실제 화면은 다를 수 있습니다.</p>
+    <p><strong>개인정보:</strong> 로그인·입력 없음. “내가 내는 4K 요금제” 선택은 주소의 <code>?mine=</code> 파라미터로만 다루고 서버에 저장하지 않습니다. QR은 이 서버에서 로컬로 그립니다.</p>
+  </section>
 
-<section class="sheet" id="states">
-  <div class="sheet-head"><span class="num">05</span><h2>상태 화면 — 오류·빈 결과·불러오는 중</h2><span class="sheet-note">주소로 바로 재현</span></div>
-  <p class="note">API 키가 없거나 GenRank.com이 느리거나 실패해도 앱은 멈추지 않습니다. 아래 주소로 세 가지 상태를 그대로 볼 수 있고, 화면에 보이는 문구는 실제 예외 처리와 같습니다.</p>
-  <ul class="how-list">
-    <li><a href="/?demo=error">오류 화면 — <code>/?demo=error</code></a>: “GenRank.com API 응답이 오지 않고 있습니다 — 저장된 스냅샷으로 계속 보여 드립니다” 배너.</li>
-    <li><a href="/?demo=empty">빈 결과 화면 — <code>/?demo=empty</code></a>: “아직 이번 주 측정이 올라오지 않았습니다” 빈 상태(부속서·호명 기록 자리).</li>
-    <li><a href="/?demo=loading">불러오는 중 화면 — <code>/?demo=loading</code></a>: “GenRank.com에서 이번 주 측정을 불러오는 중…” 배너가 1.4초 뒤 “불러왔습니다”로 바뀝니다.</li>
-  </ul>
-  <p class="fineprint">실제 코드 경로: <code>/api/edition-status</code>가 6초 안에 응답하지 않으면 브라우저가 요청을 중단하고 바닥말 상태 줄에 “상태 확인이 느리거나 응답이 없어 저장된 스냅샷을 계속 보여 드립니다”라고 표시합니다. 존재하지 않는 주소는 404 화면, 서버 오류는 500 화면으로 안내합니다.</p>
-</section>
+  <section class="sheet" id="how-refresh">
+    <h2>주간 갱신 — 지금 실제로 되는 것과 안 되는 것</h2>
+    <p><strong>지금 되는 것:</strong> GenRank.com이 새 측정 주를 발표하면 <code>scripts/build_fourk.py</code>(원문 응답 JSON → <code>data/fourk.json</code>)와 <code>scripts/build_facts.py</code>(<code>data/facts.json</code>)를 다시 돌려 저장소에 커밋하는 구조입니다. <code>docs/weekly.yml.example</code>에 GitHub Actions 워크플로 예시를 두었습니다(매일 04:00 KST <code>0 19 * * *</code> 실행). 이 저장소를 push하는 토큰에 <code>workflows</code> 권한이 없어 워크플로 파일 자체는 <code>.github/workflows/</code>에 넣지 못했고, 예시 파일로 남겼습니다.</p>
+    <p><strong>Vercel Cron의 한계:</strong> <code>vercel.json</code>의 <code>crons</code> <code>0 19 * * *</code>(UTC = 매일 04:00 KST)가 <code>/api/cron/weekly-edition</code>을 부릅니다. 이 함수는 <code>GET /runs</code>로 최신 완료 주를 보고 새 주면 <code>genrank/weekly.py</code> <code>refresh_if_newer</code>와 <code>genrank/fourk.py</code> <code>append_latest_week</code>로 그 서버 인스턴스 메모리와 <code>/tmp</code> 캐시만 갱신합니다. Vercel 함수 파일시스템은 <code>/tmp</code> 밖에 쓸 수 없고 인스턴스·배포 사이에 남지 않으므로, 이것만으로는 <code>data/fourk.json</code>이 영구히 바뀌지 않습니다. 영구 반영은 위 GitHub Actions 경로가 담당합니다. 마지막 Cron 확인: {{ cron_last_checked or '아직 이 배포에서 기록 없음' }} · GenRank.com 최신 완료 주(실시간 확인): {{ last_checked_week or '확인 불가' }} · 상태 API <a href="/api/edition-status">/api/edition-status</a> · <a href="/api/fourk">/api/fourk</a>.</p>
+    <p><strong>오류·빈·느린 상태:</strong> <a href="/?demo=error">/?demo=error</a> “GenRank.com API 응답이 오지 않고 있습니다 — 저장된 스냅샷으로 계속” · <a href="/?demo=empty">/?demo=empty</a> “아직 이번 주 측정이 올라오지 않았습니다” · <a href="/?demo=loading">/?demo=loading</a> “불러오는 중… 6초가 넘으면 저장된 스냅샷”.</p>
+  </section>
 
-<section class="sheet" id="shots">
-  <div class="sheet-head"><span class="num">06</span><h2>화면 — 휴대전화 390px · 데스크톱 1280px</h2><span class="sheet-note">Playwright 캡처</span></div>
-  <div class="shot-strip">
-    <figure class="shot shot-mobile"><img src="/static/img/shots/home-mobile-top.png" width="390" alt="휴대전화 390px 홈 화면: 종이색 배경, 구독 번들 재조합 제목, 공식 요금표×GenRank.com 숨은 사실 상자, 내가 쓰는 구독 체크 목록"><figcaption>휴대전화 390px — 홈</figcaption></figure>
-    <figure class="shot shot-desktop"><img src="/static/img/shots/home-desktop-top.png" width="1280" alt="데스크톱 1280px 홈 화면: 괘선과 활자로 나눈 구독 번들 재조합, 숨은 사실 상자, 구독 체크 목록, 번들 재조합 계산서"><figcaption>데스크톱 1280px — 홈</figcaption></figure>
-  </div>
-  <p class="fineprint">색: 종이 <code>#F3EEE4</code> · 먹 <code>#1A1714</code> · 주홍 <code>#C63B1D</code>(포인트 한 가지) · 유지 초록 <code>#1D5A43</code> · 갈아타기 <code>#2C4A6B</code>. 글꼴: Noto Serif KR 제목, Pretendard 본문(자체 호스팅). 보라·파랑 그라데이션, 이모지 아이콘, 색 띠 카드, 비슷한 카드 격자, 유리 상자 없음. 모든 스타일은 첫 HTML의 <code>&lt;style id="app-css"&gt;</code>에 인라인되어 있습니다.</p>
-</section>
+  <section class="sheet" id="how-api">
+    <h2>쓴 GenRank.com API v2 경로</h2>
+    <div class="table-scroll">
+      <table class="spec">
+        <thead><tr><th scope="col">API 경로</th><th scope="col">응답</th><th scope="col">화면에서 쓰는 곳</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>GET /questions/{slug}/results?week=</code></th><td>질문 7개 × 9주 응답 원문 462편</td><td>4K 문장 추출·서비스 귀속·서비스 카드·숨은 사실 5개</td></tr>
+          <tr><th scope="row"><code>GET /runs</code></th><td>완료된 측정 주 목록</td><td>주간 갱신 확인(<code>/api/cron/weekly-edition</code>, <code>/api/edition-status</code>)</td></tr>
+          <tr><th scope="row"><code>GET /models</code> · <code>/categories</code> · <code>/entities</code></th><td>패널 6곳·카테고리·엔티티</td><td>스냅샷 빌드(<code>scripts/fetch_edition.py</code>, <code>genrank/edition_builder.py</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">API 키는 서버 환경변수(<code>GENRANK_API_KEY</code>)에서만 읽고 화면·저장소에 쓰지 않습니다. 모든 응답에는 출처 표기(<code>출처: GenRank.com</code>)가 붙습니다.</p>
+  </section>
 
-<section class="sheet" id="privacy">
-  <div class="sheet-head"><span class="num">07</span><h2>개인정보와 개인 구독표</h2></div>
-  <ul class="how-list">
-    <li>로그인·회원가입이 없습니다. 이름·전화번호·카드 정보를 받지 않습니다.</li>
-    <li>내 구독표(서비스·요금·결제일·결정·메모·체크리스트)는 <strong>브라우저 localStorage</strong>에만 저장됩니다. 서버로 보내지 않습니다.</li>
-    <li>공유·북마크용 주소(<code>?p=…</code>)에는 구독표가 압축 없이 부호화되어 들어갑니다. 주소를 남에게 보내면 그 내용도 보입니다.</li>
-    <li>GenRank.com API 키는 서버 환경변수에만 있고 화면·저장소·브라우저에 나오지 않습니다.</li>
-  </ul>
-</section>
-
-<section class="sheet" id="tools">
-  <div class="sheet-head"><span class="num">08</span><h2>쓴 AI 도구와 남의 자료</h2></div>
-  <ul class="how-list">
-    <li><strong>AI 도구:</strong> 구현·문서·시연 영상 제작에 AI 비서 Pickle(Claude 기반)과 함께했습니다. 내레이션은 AI TTS를 사용했습니다(시연 영상 설명란에 기재).</li>
-    <li><strong>글꼴:</strong> Pretendard (SIL Open Font License 1.1), Noto Serif KR (SIL Open Font License 1.1) — 자체 호스팅.</li>
-    <li><strong>데이터:</strong> GenRank.com API v2 응답 (측정 주 {{ week_start }}, 방법론 v{{ methodology_version }}). 측정 방법론과 면책은 <a href="{{ genrank_methodology }}" target="_blank" rel="noopener">GenRank.com 방법론</a>을 따릅니다.</li>
-    <li><strong>코드:</strong> Flask·requests·Jinja 외 외부 프레임워크 없이 직접 작성했습니다.</li>
-  </ul>
-</section>
-
-<section class="sheet" id="maker">
-  <div class="sheet-head"><span class="num">09</span><h2>만든 사람</h2></div>
-  <p>월급 200만 원대 1인가구 30대 직장인 김권이입니다. 매달 카드값 빠져나가는 날 전날 밤이면 구독료가 아까워서 명세서를 훑곤 했습니다. 순위를 구경하는 화면보다 “이번 달 이건 유지, 이건 끊자”를 10분 안에 끝내 주는 화면이 필요해서 만들었습니다.</p>
-  <p>GenRank.com 공모전 2027 개발 트랙 출품작 (참가 번호 0252) · <a href="{{ genrank_contest }}" target="_blank" rel="noopener">공모전 안내</a></p>
-</section>
-
-<p class="back-line"><a href="/">← 오늘 밤의 점검</a> · <a href="/s/">구독 16종</a> · <a href="/c/">카테고리 5곳</a></p>
+  <p class="foot-links"><a href="/">← 다섯 판</a> · <a href="/facts/3">숨은 사실 #3 →</a> · <a href="/weekly/">주간 기록 →</a> · <a href="/s/">서비스 7곳 →</a> · <a href="/api/edition-status">상태 API →</a></p>
+</article>
 {% endblock %}

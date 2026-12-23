@@ -1,14 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<header class="cat-hero">
-  <p class="kicker">404 · 페이지를 찾지 못했습니다</p>
-  <h1>이 주소에는 구독 판결이 없습니다</h1>
-  <p class="lede">찾는 구독 서비스·카테고리·질문이 이 사이트에 없을 수 있습니다. 아래에서 다시 찾아보세요.</p>
-</header>
-<section class="sheet">
-  <div class="sheet-head"><span class="num">→</span><h2>다시 찾아보기</h2></div>
-  <p class="more-link"><a href="/">오늘 밤의 점검으로 가기 →</a></p>
-  <p class="more-link"><a href="/s/">구독 16종 목록 보기 →</a></p>
-  <p class="more-link"><a href="/c/">카테고리 5곳 보기 →</a></p>
+<section class="page error-page" id="not-found">
+  <p class="kicker">404 — 페이지를 찾지 못했습니다</p>
+  <h1>주소가 조금 다릅니다</h1>
+  <p class="lede">찾는 결과·사실·서비스 주소가 이 사이트에 없습니다. 이전 버전의 묶음 계산기·숙제 카드 주소는 정리했습니다.</p>
+  <p class="acts"><a class="act" href="/">← 첫 화면 (다섯 판)</a> <a class="act" href="/r/2-1179x2556">폰 결과 예시</a> <a class="act" href="/facts/3">숨은 사실 #3</a> <a class="act" href="/s/">서비스 7곳</a></p>
 </section>
 {% endblock %}

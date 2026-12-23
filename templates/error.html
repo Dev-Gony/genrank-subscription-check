@@ -1,11 +1,9 @@
 {% extends "base.html" %}
 {% block content %}
-<header class="cat-hero">
-  <p class="kicker">500 · 잠시 문제가 생겼습니다</p>
+<section class="page error-page" id="server-error">
+  <p class="kicker">500 — 잠시 문제가 생겼습니다</p>
   <h1>화면을 만드는 중 문제가 생겼습니다</h1>
-  <p class="lede">저장해 둔 이번 주 측정값을 읽지 못했습니다. 잠시 뒤 다시 열어 주세요. 개인 구독표는 브라우저에 그대로 남아 있습니다.</p>
-</header>
-<section class="sheet">
-  <p class="more-link"><a href="/">오늘 밤의 점검으로 돌아가기 →</a></p>
+  <p class="lede">잠시 뒤 다시 열어 주세요. 문제가 이어지면 첫 화면의 결과 예시(<a href="/r/2-1179x2556">/r/2-1179x2556</a>)와 숨은 사실(<a href="/facts/3">/facts/3</a>)은 그대로 볼 수 있습니다.</p>
+  <p class="acts"><a class="act" href="/">첫 화면으로 →</a> <a class="act" href="/how/">방법·출처 →</a></p>
 </section>
 {% endblock %}

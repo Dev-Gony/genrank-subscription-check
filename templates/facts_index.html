@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">숨은 사실</span></nav>
+  <p class="kicker">462편 원문 × 7곳 공식 고객센터 대조</p>
+  <h1>숨은 사실 5개</h1>
+  <p class="lede">GenRank.com 영상 스트리밍 질문 7개 × 9주 AI 답변 462편과 7개 서비스의 공식 고객센터·요금 페이지를 직접 읽어 대조한 값입니다. 확인일 {{ facts.checked_date }}.</p>
+  <ul class="ev-list" id="facts-index">
+    {% for it in items %}
+    <li class="ev">
+      <p class="ev-head"><a href="/facts/{{ it.n }}"><strong>#{{ it.n }}</strong></a></p>
+      <p><a href="/facts/{{ it.n }}">{{ it.sentence }}</a></p>
+      <span class="ev-meta"><a href="{{ it.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="foot-links"><a href="/">다섯 판 풀기 →</a> · <a href="/how/">방법·출처 →</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page">
+  <nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">서비스</span></nav>
+  <p class="kicker">AI가 4K를 내세운 서비스 7곳</p>
+  <h1>서비스 7곳 — 4K 요금제와 공식 고객센터 대조</h1>
+  <p class="lede">{{ fact_line }}<a href="/facts/3"> 근거 보기 →</a></p>
+  <ul class="svc-list" id="services-list">
+    {% for s in services %}
+    <li class="svc">
+      <p class="svc-head"><strong class="svc-name"><a href="/s/{{ s.key }}/">{{ s.name }}</a></strong> · AI {{ s.of_models }}곳 중 <b>{{ s.models }}곳</b>이 4K를 이유로 듦 · 4K 웃돈 월 <b>{{ s.diff|won }}</b> · <a href="{{ s.genrank_url }}" target="_blank" rel="noopener">GenRank 질문 ↗</a></p>
+      <p class="svc-sub">{{ s.fourk_plan }} {{ s.fourk_price|won }} − {{ s.base_plan }} {{ s.base_price|won }} · {{ s.price_note }} · {{ s.mobile_4k_label }}</p>
+      <p class="svc-sub">“{{ s.question }}”</p>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="foot-links"><a href="/">다섯 판 풀기 →</a> · <a href="/facts/3">숨은 사실 #3 →</a> · <a href="/how/">방법·출처 →</a></p>
+</section>
+{% endblock %}
