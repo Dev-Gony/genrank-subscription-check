@@ -34,7 +34,7 @@
   function setRoundLabel(n) { if (roundEl) roundEl.textContent = n + "/" + rounds.length; }
 
   function loadImage(src) {
-    if (cache[src]) return cache[src];
+    if (cache[src]) return Promise.resolve(cache[src]);
     var p = new Promise(function (resolve, reject) {
       var im = new Image();
       im.decoding = "async";
@@ -110,15 +110,17 @@
     var r = rounds[idx];
     var url = data.sceneBase + r.scene_file;
     var p = cache[url];
-    if (!p || !p.then) return;
-    Promise.resolve(p).then(function (im) { draw("B", im); });
+    if (!p) return;
+    if (p.then) { Promise.resolve(p).then(function (im) { draw("B", im); }); }
+    else { draw("B", p); } // 캐시에 이미 불러온 Image가 들어 있다
   }
   function releaseB() {
     var r = rounds[idx];
     var url = data.sceneBase + r.scene_file;
     var p = cache[url];
-    if (!p || !p.then) return;
-    Promise.resolve(p).then(function (im) { draw("A", im); });
+    if (!p) return;
+    if (p.then) { Promise.resolve(p).then(function (im) { draw("A", im); }); }
+    else { draw("A", p); }
   }
 
   function finish() {
@@ -180,7 +182,9 @@
   window.addEventListener("resize", function () {
     var r = rounds[idx]; if (!r) return;
     var p = cache[data.sceneBase + r.scene_file];
-    if (p && p.then) Promise.resolve(p).then(function (im) { draw(shown, im); });
+    if (!p) return;
+    if (p.then) { Promise.resolve(p).then(function (im) { draw(shown, im); }); }
+    else { draw(shown, p); }
   });
 
   showRound(0);

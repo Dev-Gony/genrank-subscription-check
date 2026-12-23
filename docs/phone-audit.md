@@ -1,6 +1,6 @@
 # 화면 실측표 (phone audit)
 
-- 실행: `python3 scripts/phone_audit.py` (Playwright Chromium · 2026-12-23 15:51 KST)
+- 실행: `python3 scripts/phone_audit.py` (Playwright Chromium · 2026-12-23 15:57 KST)
 - 화면 5개(홈, 결과 폰, 결과 TV, 주간, 빈 결과) × 폭 360·390·430·1280
 - 통과 기준: 가로 넘침 0px · 최소 글자 11px 이상 · 최소 버튼 높이 44px 이상 · 콘솔·네트워크 오류 0건
 - 결과: **통과** (20개 측정)
