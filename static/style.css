@@ -849,13 +849,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
    v7 「다녀왔습니다」 — 엽서·영수증 괘선, 빨간 도장, 다녀온 날짜
    그라데이션·이모지·색 띠 카드·유리 상자 없이 괘선과 활자로만 구분한다.
    ========================================================================== */
-.v7-hero { max-width: var(--maxw); margin: 0 auto; padding: 16px 16px 18px; }
+.v7-hero { max-width: var(--maxw); margin: 0 auto; padding: 8px 16px 12px; }
 .v7-hero .kicker { margin: 0 0 6px; }
-.v7-h1 { font-size: clamp(28px, 7.2vw, 54px); line-height: 1.16; margin: 0 0 10px; letter-spacing: -.025em; }
+.v7-h1 { font-size: clamp(28px, 7.2vw, 50px); line-height: 1.16; margin: 0 0 5px; letter-spacing: -.025em; }
 .v7-h1 .hl { border-bottom: 4px solid var(--accent); padding-bottom: 0; }
 
-.v7-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 14px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
-.v7-stats > div { padding: 7px 8px 7px 0; border-right: 1px solid var(--rule); min-width: 0; }
+.v7-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 3px 0 7px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.v7-stats > div { padding: 5px 8px 5px 0; border-right: 1px solid var(--rule); min-width: 0; }
 .v7-stats > div + div { padding-left: 8px; }
 .v7-stats > div:last-child { border-right: 0; }
 .v7-stats dt { font-size: 11px; font-weight: 700; color: var(--ink-2); margin: 0 0 1px; letter-spacing: .01em; }
@@ -865,7 +865,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .v7-stats-wide { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 4px; }
 .v7-stats-wide dd { font-size: 30px; }
 
-.v7-card { position: relative; max-width: 780px; margin: 0 auto; padding: 12px 13px 10px; background: var(--paper-tint); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--rule); }
+.v7-card { position: relative; max-width: 780px; margin: 0 auto; padding: 8px 13px 6px; background: var(--paper-tint); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--rule); }
 .v7-card::before { content: ""; position: absolute; left: 8px; right: 8px; top: -6px; height: 5px; border-left: 1px dashed var(--rule); border-right: 1px dashed var(--rule); }
 .v7-card-solo { margin-top: 20px; max-width: 780px; }
 .v7-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
@@ -963,7 +963,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   .wordmark { flex: none; white-space: nowrap; }
   .wordmark-title { font-size: 19px; white-space: nowrap; }
   .wordmark-sub { display: none; }
-  .site-nav { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 8px; font-size: 11px; padding-bottom: 1px; }
+  .site-nav { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 8px; font-size: 11px; padding-bottom: 1px; }
   .dateline { padding: 3px 0; font-size: 10px; gap: 0 10px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
   .v7-hero { padding: 6px 12px 12px; }
   .v7-hero .kicker { font-size: 10.5px; margin: 0 0 3px; }
@@ -998,4 +998,41 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   .v7-page-head { padding: 14px 12px 10px; }
   .shot-strip { grid-template-columns: 1fr; }
   .shot-strip .shot-desktop img { max-width: 100%; }
+}
+
+/* v7.1 — 대상·순간 한 줄, 숨은 사실, 지금 할 일, 첫 화면 캡처 */
+.v7-who { font-size: 12.5px; color: var(--ink-2); margin: 0 0 3px; line-height: 1.4; }
+.v7-who strong { color: var(--ink); font-weight: 700; }
+.v7-fact { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 3px 0 2px; margin: 0 0 6px; }
+.v7-fact-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: .03em; color: var(--accent); margin: 0 0 2px; }
+.v7-fact-list { list-style: none; margin: 0; padding: 0; font-size: 11px; line-height: 1.38; color: var(--ink); }
+.v7-fact-list li { display: inline; }
+.v7-fact-list li + li::before { content: " · "; color: var(--ink-3); }
+.v7-todo { margin: 5px 0 0; padding: 4px 0 0; border-top: 1px dashed var(--rule); font-size: 11.5px; line-height: 1.5; color: var(--ink); }
+.v7-todo strong { color: var(--accent); }
+.v7-live-line { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-2); font-weight: 600; }
+.v7-proof { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; }
+.v7-proof img { display: block; width: 120px; height: auto; border: 1px solid var(--ink); }
+.v7-proof figcaption { font-size: 11.5px; color: var(--ink-2); line-height: 1.5; }
+@media (max-width: 760px) {
+  .v7-who { font-size: 10.5px; margin: 0 0 3px; line-height: 1.35; }
+  .v7-fact { padding: 3px 0 2px; margin: 0 0 5px; }
+  .v7-fact-kicker { font-size: 9.5px; margin-bottom: 1px; }
+  .v7-fact-list { font-size: 9.5px; line-height: 1.35; }
+  .v7-fact-list li { display: block; }
+  .v7-fact-list li + li::before { content: ""; }
+  .v7-fact-list li:nth-child(1)::before { content: "· "; }
+  .v7-fact-list li:nth-child(2)::before { content: "· "; }
+  .v7-fact-list li:nth-child(3)::before { content: "· "; }
+  .v7-todo { font-size: 10.5px; line-height: 1.4; margin-top: 3px; padding-top: 3px; }
+  .v7-live-line { font-size: 10.5px; margin-top: 3px; }
+  .v7-proof img { width: 90px; }
+}
+
+#deck .v7-note, #deck .v7-todo { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 761px) {
+  #deck .v7-src { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+  #deck .v7-src > div:last-child { grid-column: 1 / -1; }
+  #deck .v7-quote { font-size: 18px; }
+  .v7-fact-list { font-size: 10.5px; }
 }

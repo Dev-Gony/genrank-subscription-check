@@ -571,12 +571,46 @@ def build_homework(edition) -> dict:
 
     for c in cards:
         c["verdict_class"] = {"다름": "diff", "맞음": "ok", "요청": "req"}.get(c["verdict"], "req")
+        fr = B.FRICTION.get(c.get("service_key") or "")
+        if fr:
+            c["cancel_where"] = fr.get("where")
+            c["cancel_path"] = fr.get("path")
+            c["cancel_clicks"] = fr.get("clicks")
+            c["cancel_trap"] = fr.get("trap")
 
     diff_cards = [c for c in cards if c["kind"] == "diff"]
     ok_cards = [c for c in cards if c["kind"] == "ok"]
     request_cards = [c for c in cards if c["kind"] == "request"]
     confirmed_diff = [c for c in diff_cards if c["severity"] == "confirmed"]
     boundary_diff = [c for c in diff_cards if c["severity"] == "boundary"]
+
+    # 이 서비스가 아니면 알 수 없던 사실 (원문 교차 계산)
+    claim_keys = {(c["slug"], c["model_id"]) for c in claims}
+    cancel_keys = set()
+    for _slug, _q in edition.questions.items():
+        for _r in _q.get("responses", []):
+            if _CANCEL_PATH.search(_r.get("response_text") or ""):
+                cancel_keys.add((_slug, _r.get("model_id")))
+    with_price = len(request_resp_keys & claim_keys)
+    with_cancel = len(request_resp_keys & cancel_keys)
+    req_share = round(request_responses / total_responses * 100) if total_responses else 0
+    mismatch_share = round(len(diff_cards) / len(claims) * 100, 1) if claims else 0
+    top_model = model_dist_rows[0] if model_dist_rows else None
+    others = sum(m["responses"] for m in model_dist_rows[1:]) if top_model else 0
+    facts = {
+        "request_with_price": with_price,
+        "request_with_cancel": with_cancel,
+        "request_share": req_share,
+        "mismatch_share": mismatch_share,
+        "top_model_responses": top_model["responses"] if top_model else 0,
+        "other_models_responses": others,
+        "lines": [
+            f"AI가 ‘확인하세요’라고 쓴 {request_responses}편(전체 {total_responses}편의 {req_share}%) 중 가격 숫자를 함께 적은 답변은 {with_price}편, 해지 방법까지 적어 준 답변은 {with_cancel}편뿐입니다.",
+            f"가장 자주 확인을 요구한 AI는 {top_model['short'] if top_model else '-'} {top_model['responses'] if top_model else 0}편 — 나머지 5곳을 모두 합치면 {others}편입니다.",
+            f"AI가 적은 가격 언급 {len(claims)}건 중 공식 요금표와 다른 금액은 {len(diff_cards)}건({mismatch_share}%)이고, 해지 경로를 안내한 답변은 전체 {total_responses}편 중 {cancel_responses}편({round(cancel_responses / total_responses * 100) if total_responses else 0}%)입니다.",
+        ],
+    }
+
 
     # 대표 카드: 통계상 첫 번째 뚜렷한 차이(쿠팡 와우 4,990 → 7,890)
     hero = next((c for c in diff_cards if c["service_key"] == "coupang-wow"), diff_cards[0] if diff_cards else (cards[0] if cards else None))
@@ -625,6 +659,7 @@ def build_homework(edition) -> dict:
         "request_cards": request_cards,
         "hero": hero,
         "by_service": by_service,
+        "facts": facts,
         "hero_line": (f"AI가 '직접 확인하세요'라고 떠넘긴 {request_responses}편, 대신 확인하고 왔습니다."
                       if request_responses else "AI가 '직접 확인하세요'라고 떠넘긴 답변, 대신 확인하고 왔습니다."),
     }

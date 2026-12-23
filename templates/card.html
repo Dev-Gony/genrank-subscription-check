@@ -33,6 +33,7 @@
   <p class="v7-note">AI가 적은 두 번째 금액도 공식과 다릅니다: {{ card.actual_second_label }} 공식 {{ '{:,}'.format(card.actual_second) }}원.</p>
   {% endif %}
   <p class="v7-note">{{ card.note }}</p>
+  <p class="v7-todo">{% if card.cancel_path %}<strong>지금 할 일:</strong> {{ card.service_name }} {{ card.cancel_where }} 해지 경로 — {{ card.cancel_path }} (약 {{ card.cancel_clicks }}클릭). {{ card.cancel_trap }} <a href="{{ card.source.url }}" target="_blank" rel="noopener">공식 페이지에서 확인 →</a>{% else %}<strong>지금 할 일:</strong> <a href="{{ card.source.url }}" target="_blank" rel="noopener">공식 페이지에서 {{ card.service_name or '요금' }} 확인 →</a>{% endif %}</p>
 
   <dl class="v7-src">
     <div><dt>공식 출처</dt><dd><a href="{{ card.source.url }}" target="_blank" rel="noopener">{{ card.source.name }} ↗</a></dd></div>

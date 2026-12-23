@@ -173,3 +173,46 @@ def test_sitemap_covers_v7(client, hw):
     assert "/cards/" in xml and "/weekly/" in xml
     assert hw["hero"]["card_url"] in xml
     assert client.get("/robots.txt").get_data(as_text=True).count("Sitemap:") == 1
+
+
+def test_v7_1_who_facts_todo_and_og(client, hw):
+    html = client.get("/").get_data(as_text=True)
+    # 대상·순간 한 줄
+    assert "전날 밤 10시" in html and "월급 200만 원대 1인가구 30대 직장인" in html
+    # 숨은 사실 3줄 (원문 교차 계산)
+    assert "이 서비스가 아니면 알 수 없던 사실" in html
+    for line in hw["facts"]["lines"]:
+        assert line in html
+    assert hw["facts"]["request_with_price"] == 13 and hw["facts"]["request_with_cancel"] == 10
+    # 지금 할 일 — 해지 경로 (쿠팡 와우)
+    assert "지금 할 일" in html and "마이쿠팡 → 와우 멤버십 → 해지하기" in html
+    # 첫 화면 실시간 상태 줄 · 390 스크린샷
+    assert 'id="live-status"' in html and "v7-mobile-home.png" in html
+    # 페이지별 OG 이미지 분리
+    assert "og-cards.png" in client.get("/cards/").get_data(as_text=True)
+    assert "og-weekly.png" in client.get("/weekly/").get_data(as_text=True)
+    assert f"og-card-{hw['hero']['id']}.png" in client.get(hw["hero"]["card_url"]).get_data(as_text=True)
+
+
+def test_real_error_and_empty_states(client, monkeypatch):
+    import app as app_module
+    monkeypatch.setattr(app_module.HW, "build_homework", lambda ed: (_ for _ in ()).throw(RuntimeError("boom")))
+    fresh = create_app(settings=Settings(api_key="", api_base="https://www.genrank.com/api/v2",
+                                         cache_dir=Path("/tmp/nae-gudok-test-cache-v7-err")))
+    r = fresh.test_client().get("/")
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "지금 숙제 카드를 만들지 못했습니다" in html and "잠시 뒤 다시 열어" in html
+    monkeypatch.undo()
+    # 카드가 0장인 에디션 → 자동 빈 결과 안내
+    from genrank import homework as HW2
+    orig = HW2.build_homework
+    def empty_hw(ed):
+        h = orig(ed)
+        h["cards"] = []; h["diff_cards"] = []; h["hero"] = None
+        return h
+    monkeypatch.setattr(app_module.HW, "build_homework", empty_hw)
+    fresh2 = create_app(settings=Settings(api_key="", api_base="https://www.genrank.com/api/v2",
+                                          cache_dir=Path("/tmp/nae-gudok-test-cache-v7-empty")))
+    html2 = fresh2.test_client().get("/").get_data(as_text=True)
+    assert "아직 이번 주 숙제 카드가 없습니다" in html2

@@ -383,7 +383,19 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     @app.get("/")
     def home():
         today = _today()
-        hw = _hw()
+        try:
+            hw = _hw()
+        except Exception:  # noqa: BLE001 — 응답을 만들지 못해도 화면에는 한국어 안내를 보여 준다
+            return render_template(
+                "home_v7.html", page="home", fatal_error=True, hw=None, hero=None, deck=[],
+                diff_cards=[], needs=[], submitted=False, summ=None, next_night=_next_night(25),
+                ics_url="/homework.ics?day=25", share_line="", picker_groups=[], day=25,
+                response_rows=[], sandbox_cards=[], deck_json="[]", checked_day=BUNDLE_CHECKED,
+                sources=BUNDLE_SOURCES, last_checked=None, last_checked_week=None,
+                cron_last_checked=None,
+                meta=_meta("지금 숙제 카드를 만들지 못했습니다 — 다녀왔습니다",
+                           "GenRank.com API 응답이 오지 않아 저장된 스냅샷으로 다시 시도합니다.",
+                           "og-home.png", "/"))
         needs, submitted = _parse_needs(request.args)
         try:
             day = max(1, min(31, int(request.args.get("day") or 25)))
@@ -393,8 +405,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         idx = {c["id"]: c for c in cards}
         hero = idx.get(request.args.get("card") or "") or hw["hero"]
         deck = hw["diff_cards"] + [c for c in hw["request_cards"]][:24]
-        # deck에서 hero를 맨 앞으로
-        deck = [hero] + [c for c in deck if c["id"] != hero["id"]]
+        # deck에서 hero를 맨 앞으로 (카드가 없으면 빈 덱)
+        deck = ([hero] + [c for c in deck if c["id"] != hero["id"]]) if hero else []
         summ = HW.summary_for_services(hw, needs) if submitted else {"needs": [], "cards": [], "diff": [], "request": [], "ok": [], "total": 0, "diff_count": 0, "request_count": 0, "max_diff": 0}
         next_night = _next_night(day)
         ics_qs = "&".join(f"need={quote(k, safe='')}" for k in needs) + (f"&day={day}" if needs else f"day={day}")
@@ -446,13 +458,13 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         deck_fields = ("id", "quote", "service_name", "service_key", "said_label", "actual_text", "actual_label",
                        "diff_label", "stamp_headline", "stamp_detail", "verdict", "verdict_class", "severity",
                        "model_short", "question", "genrank_url", "local_url", "card_url", "note", "request_kind",
-                       "occurrences", "checked")
+                       "occurrences", "checked", "cancel_where", "cancel_path", "cancel_clicks", "cancel_trap")
         deck_json = json.dumps([
             {**{k: c.get(k) for k in deck_fields}, "source": c.get("source")} for c in deck
         ], ensure_ascii=False)
         return render_template(
             "home_v7.html", page="home", hw=hw, hero=hero, deck=deck, diff_cards=diff_cards,
-            deck_json=deck_json,
+            deck_json=deck_json, fatal_error=False,
             needs=needs, submitted=submitted, summ=summ, next_night=next_night, ics_url=ics_url,
             share_line=share, picker_groups=picker_groups, day=day,
             response_rows=response_rows, sandbox_cards=sandbox,
@@ -487,7 +499,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 f"공식가와 다른 가격 {hw['prices']['diff']}건, 확인 요청 {hw['request']['sentences']}문장, 맞음 {len(hw['ok_cards'])}묶음.")
         return render_template("cards.html", page="cards", hw=hw, rows=shown, kind=kind,
                                page_no=page, pages=pages, total=len(rows),
-                               meta=_meta(title, desc, "og-home.png", "/cards/"))
+                               meta=_meta(title, desc, "og-cards.png", "/cards/"))
 
     @app.get("/card/<cid>/")
     def card_detail(cid: str):
@@ -505,8 +517,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         jsonld = {"@context": "https://schema.org", "@type": "Article", "headline": title,
                   "description": desc, "inLanguage": "ko-KR",
                   "author": {"@type": "Person", "name": "김권이"}}
+        og = f"og-card-{card['id']}.png" if card["kind"] == "diff" else "og-card.png"
         return render_template("card.html", page="cards", card=card, hw=hw, prev_c=prev_c, next_c=next_c,
-                               meta=_meta(title, desc, "og-home.png", f"/card/{card['id']}/", jsonld))
+                               meta=_meta(title, desc, og, f"/card/{card['id']}/", jsonld))
 
     @app.get("/weekly/")
     def weekly():
@@ -521,7 +534,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                                last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
                                last_checked_week=last.get("week"), cron_last_checked=cron_last,
                                checked_day=BUNDLE_CHECKED,
-                               meta=_meta(title, desc, "og-home.png", "/weekly/"))
+                               meta=_meta(title, desc, "og-weekly.png", "/weekly/"))
 
     @app.get("/homework.ics")
     def homework_ics():

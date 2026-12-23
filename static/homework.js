@@ -57,6 +57,21 @@
         stamp.appendChild(h); stamp.appendChild(d);
       }
       if (note) note.textContent = c.note || "";
+      var todo = document.getElementById("deck-todo");
+      if (todo) {
+        todo.innerHTML = "";
+        var strong = document.createElement("strong");
+        strong.textContent = "지금 할 일: ";
+        todo.appendChild(strong);
+        if (c.cancel_path) {
+          todo.appendChild(document.createTextNode((c.service_name || "") + " " + (c.cancel_where || "") + " 해지 경로 — " + c.cancel_path + " (약 " + (c.cancel_clicks || 4) + "클릭). " + (c.cancel_trap || "") + " "));
+        }
+        var a = document.createElement("a");
+        a.href = (c.source && c.source.url) || "#";
+        a.target = "_blank"; a.rel = "noopener";
+        a.textContent = "공식 페이지에서 확인 →";
+        todo.appendChild(a);
+      }
       if (srcLink && c.source) { srcLink.textContent = (c.source.name || "공식 출처") + " ↗"; srcLink.href = c.source.url || "#"; }
       if (grLink) grLink.href = c.genrank_url || "#";
       if (localLink) localLink.href = c.local_url || "#";
@@ -156,24 +171,29 @@
 
   /* ---------------------------------------------------------- 상태 확인 (느린 응답 안내 포함) */
   var statusEl = document.getElementById("edition-status");
-  if (statusEl && window.fetch) {
+  var liveEl = document.getElementById("live-status");
+  function setLive(text) {
+    if (liveEl) liveEl.textContent = text;
+    if (statusEl) statusEl.textContent = text;
+  }
+  if ((statusEl || liveEl) && window.fetch) {
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () {
       if (ctrl) ctrl.abort();
-      statusEl.textContent = "응답이 늦어 저장된 스냅샷을 보여 드리고 있습니다. 잠시 뒤 다시 확인해 주세요.";
+      setLive("응답이 늦어 저장된 스냅샷을 보여 드리고 있습니다. 잠시 뒤 다시 확인해 주세요.");
     }, 5000);
     fetch("/api/edition-status", ctrl ? { signal: ctrl.signal, cache: "no-store" } : { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         clearTimeout(timer);
         var base = "저장된 스냅샷: " + d.edition_week + " 주";
-        if (d.live_error) statusEl.textContent = base + " · " + d.live_error + " (스냅샷으로 계속 동작)";
-        else if (d.latest_api_week) statusEl.textContent = base + " · GenRank.com 최신 주 " + d.latest_api_week + " 확인 · 숙제 카드 " + (d.homework ? d.homework.cards : "—") + "장";
-        else statusEl.textContent = base + " · 스냅샷으로 동작 중";
+        if (d.live_error) setLive(base + " · " + d.live_error + " (스냅샷으로 계속 동작)");
+        else if (d.latest_api_week) setLive(base + " · GenRank.com 최신 주 " + d.latest_api_week + " 확인 · 숙제 카드 " + (d.homework ? d.homework.cards : "—") + "장");
+        else setLive(base + " · 스냅샷으로 동작 중");
       })
       .catch(function () {
         clearTimeout(timer);
-        statusEl.textContent = "상태를 확인하지 못했어요 — 저장된 스냅샷으로 계속 보여 드립니다.";
+        setLive("상태를 확인하지 못했어요 — 저장된 스냅샷으로 계속 보여 드립니다.");
       });
   }
 })();

@@ -75,8 +75,8 @@ def base(kicker: str, title: str, subtitle: str, footer_right: str = "") -> Imag
     d = ImageDraw.Draw(img)
     d.rectangle([30, 30, W - 30, H - 30], outline=INK, width=3)
     # 머리말
-    d.text((70, 66), "내 구독 점검", font=font(SERIF, 34), fill=INK)
-    d.text((270, 76), "결제일 전날 밤 10분", font=font(SANS, 22), fill=ACCENT)
+    d.text((70, 66), "다녀왔습니다", font=font(SERIF, 34), fill=INK)
+    d.text((300, 76), "AI가 '확인하세요'라고 한 것, 대신 확인하고 왔습니다", font=font(SANS, 22), fill=ACCENT)
     d.line([70, 124, W - 70, 124], fill=INK, width=3)
 
     d.text((70, 156), kicker, font=font(SANS, 26), fill=ACCENT)
@@ -109,11 +109,25 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     stamp = f"측정 주 {ed.week_start} ({ed.week_label}) · 방법론 v{ed.methodology_version}"
 
-    # 홈
-    base("결제 전날 밤 · 구독 번들 재조합",
-         "내일 빠져나갈 구독료,\n공식 번들로 다시 짜면 월 4,000원.",
-         "공식 번들 요금표 21종 × GenRank.com AI 6곳 · 최저가 조합 · 해지 순서(클릭 수) · .ics · 영수증 SVG",
+    # 홈 (v7 「다녀왔습니다」)
+    from genrank import homework as HW
+    hw = HW.build_homework(ed)
+    base("다녀왔습니다 · GenRank.com {} 주차".format(ed.week_start),
+         f"AI가 '직접 확인하세요'라고 떠넘긴 {hw['request']['responses']}편,\n대신 확인하고 왔습니다.",
+         f"확인 요청 {hw['request']['responses']}편({hw['request']['sentences']}문장) · 공식가와 다른 가격 {hw['prices']['diff']}건 · 숙제 카드 {len(hw['cards'])}장",
          stamp).save(out / "og-home.png")
+    base("숙제 카드", f"AI가 남긴 숙제 {len(hw['cards'])}장 —\n빨간 도장 찍어 두었습니다",
+         f"다름 {hw['prices']['diff']} · 확인 요청 {hw['request']['sentences']}문장 · 맞음 {len(hw['ok_cards'])}묶음 · 공식 요금표 {hw['week_start']} 기준",
+         stamp).save(out / "og-cards.png")
+    base("주간 기록", f"확인 요청 {hw['request']['responses']}편 ·\n공식가와 다른 가격 {hw['prices']['diff']}건",
+         f"가장 자주 확인을 요구한 AI: {hw['request']['top_model']['short']} {hw['request']['top_model']['responses']}편 · 해지 경로 안내 {hw['cancel_path']['responses']}편",
+         stamp).save(out / "og-weekly.png")
+    base("숙제 카드 · 상세", "AI 원문과 공식 요금표를 맞대어\n도장을 찍었습니다",
+         "AI가 남긴 말 · 판정 도장 · 공식 출처와 확인일 · GenRank.com 원문 링크", stamp).save(out / "og-card.png")
+    for c in hw["diff_cards"]:
+        base(f"다른 가격 · {c['service_name']} · {c['model_short']}",
+             f"AI {c['said_label']} →\n실제 {c['actual_text']} ({c['diff_label']})",
+             (c['quote'] or '')[:70], stamp).save(out / f"og-card-{c['id']}.png")
 
     base("구독 16종", "구독 16종을 AI 6곳은 어떻게 부르나",
          "넷플릭스 · 유튜브 프리미엄 · 티빙 · 멜론 · 쿠팡 와우 · ChatGPT Plus …",
