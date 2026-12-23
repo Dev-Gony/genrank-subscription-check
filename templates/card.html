@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<nav class="crumbs" aria-label="위치"><a href="/">다녀왔습니다</a> <span>›</span> <a href="/cards/">숙제 카드</a> <span>›</span> <span aria-current="page">{{ card.service_name or '공식 안내' }} {{ card.stamp_headline }}</span></nav>
+<nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a> <span>›</span> <a href="/cards/">숙제 카드</a> <span>›</span> <span aria-current="page">{{ card.service_name or '공식 안내' }} {{ card.stamp_headline }}</span></nav>
 
 <article class="v7-card v7-card-{{ card.verdict_class }} v7-card-solo" id="card" data-card-id="{{ card.id }}">
   <header class="v7-card-top">

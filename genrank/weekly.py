@@ -45,6 +45,33 @@ def load_cached_edition(cache_dir: str | Path, bundled: Edition) -> Edition:
     return bundled
 
 
+def cache_fourk_path(settings: Settings) -> Path:
+    return Path(settings.cache_dir) / "fourk.json"
+
+
+def load_cached_fourk(cache_dir: str | Path, bundled: dict) -> dict:
+    """캐시 폴더에 번들보다 새 주의 fourk.json(4K 집계)이 있으면 그것을 읽는다."""
+    try:
+        p = Path(cache_dir) / "fourk.json"
+        if p.is_file():
+            cached = json.loads(p.read_text(encoding="utf-8"))
+            latest = (cached.get("weekly") or {}).get("latest_week") or ""
+            b_latest = (bundled.get("weekly") or {}).get("latest_week") or ""
+            if latest and latest >= b_latest and cached.get("totals") is not None:
+                return cached
+    except Exception:
+        pass
+    return bundled
+
+
+def write_cached_fourk(data: dict, path: str | Path) -> int:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, ensure_ascii=False)
+    p.write_text(text, encoding="utf-8")
+    return len(text)
+
+
 def refresh_if_newer(settings: Settings, current: Edition, log=print) -> tuple[Edition, dict]:
     """최신 주를 확인하고, 새 주면 재빌드. (Edition, status dict) 반환."""
     out = {

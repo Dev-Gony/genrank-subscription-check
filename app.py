@@ -37,6 +37,7 @@ from genrank.edition import (KST, Edition, build_ics, build_plan_view, date_full
                              verdict_card_svg, verdict_case_no, verdict_equivalents, won)
 from genrank.insights import Insights
 from genrank.bundles import (AI_WEIGHT_MODES as BUNDLE_AI_MODES, CHECKED as BUNDLE_CHECKED,
+                             FRICTION as BUNDLE_FRICTION,
                              GENRANK_WEIGHTS as BUNDLE_GENRANK_WEIGHTS, GROUPS as BUNDLE_GROUPS,
                              OPTION_ENTITIES as BUNDLE_OPTION_ENTITIES, OPTIONS as BUNDLE_OPTIONS,
                              OPTION_BY_ID as BUNDLE_OPTION_BY_ID, ROUTE_CAP as BUNDLE_ROUTE_CAP,
@@ -49,15 +50,36 @@ from genrank.bundles import (AI_WEIGHT_MODES as BUNDLE_AI_MODES, CHECKED as BUND
                              genrank_signals as bundle_genrank_signals,
                              objective_formula as bundle_objective_formula, pair_finding as bundle_pair,
                              receipt_svg as bundle_receipt, solve as bundle_solve)
-from genrank.weekly import load_cached_edition, refresh_if_newer
+from genrank.weekly import load_cached_edition, load_cached_fourk, refresh_if_newer, write_cached_fourk
 from genrank import homework as HW
+from genrank import fourk as F4K
+from genrank.qr import qr_svg
 
-BUILD_VERSION = "7.0.0"
+BUILD_VERSION = "8.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
+FOURK_PATH = BASE_DIR / "data" / "fourk.json"
 DEMO_MODES = ("error", "empty", "loading")
 SEED_NEEDS = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
 BUNDLE_SERVICE_KEYS = {s["key"] for s in BUNDLE_SERVICES}
 _LIVE: dict = {"at": None, "week": None, "err": None}
+
+
+def load_fourk(path: str | None = None) -> dict:
+    """「보이는 만큼만」 4K 실측 스냅샷 (data/fourk.json). 없으면 빈 구조."""
+    p = Path(path or FOURK_PATH)
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if data.get("totals") is not None:
+            return data
+    except Exception:  # noqa: BLE001
+        pass
+    return {"generated_at": None, "range": {"from": None, "to": None, "weeks": 0}, "totals": {
+        "responses": 0, "hits": 0, "mapped": 0, "feature": 0, "device": 0}, "services": [],
+        "questions": [], "main_question": None, "weekly": {
+            "latest_week": None, "previous_week": None, "latest_services": [], "previous_services": [],
+            "new_services": [], "dropped_services": [],
+            "latest_counts": {"responses": 0, "hits": 0, "device": 0},
+            "previous_counts": {"responses": 0, "hits": 0, "device": 0}}, "week_stats": []}
 
 
 def _parse_needs(args) -> tuple[list[str], bool]:
@@ -253,9 +275,26 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     settings = settings or Settings.from_env()
     bundled = edition or load_edition()
     edition = bundled if edition is not None else load_cached_edition(settings.cache_dir, bundled)
-    store = {"current": edition, "insights": Insights(edition), "hw_key": None, "hw": None}
+    bundled_fourk = load_fourk()
+    fourk_data = load_cached_fourk(settings.cache_dir, bundled_fourk)
+    store = {"current": edition, "insights": Insights(edition), "hw_key": None, "hw": None,
+             "fourk": fourk_data}
     edition = _EditionProxy(store)
     insights = _InsightsProxy(store)
+
+    class _FourkProxy:
+        """주간 자동 갱신으로 4K 집계가 바뀌어도 모든 라우트가 최신 것을 쓰도록 감싼다."""
+
+        def __getattr__(self, name):
+            return store["fourk"].get(name)
+
+        def get(self, name, default=None):
+            return store["fourk"].get(name, default)
+
+        def raw(self) -> dict:
+            return store["fourk"]
+
+    fourk = _FourkProxy()
 
     app = Flask(
         __name__,
@@ -379,100 +418,107 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "og_image": f"/static/img/og/{og}", "canonical_path": path, "jsonld": jsonld, **extra,
         }
 
-    # ------------------------------------------------------------------ 홈 (v7: 다녀왔습니다)
+    # ------------------------------------------------------------------ 홈 (v8: 보이는 만큼만)
+    def _v8_lowpaths(fk: dict) -> list[dict]:
+        """「스탠다드로 낮추는 길」 — 서비스별 4K 요금제 → 아래 요금제와 해지·변경 경로."""
+        out = []
+        for s in fk.get("services") or []:
+            price = F4K.FOURK_PRICES.get(s["name"]) or {}
+            key = price.get("key")
+            fr = BUNDLE_FRICTION.get(key) if key else None
+            svc = next((x for x in BUNDLE_SERVICES if x["key"] == key), None)
+            src_url, src_name = None, None
+            if svc:
+                for sid in svc.get("src") or []:
+                    if sid in BUNDLE_SOURCES:
+                        src_url = BUNDLE_SOURCES[sid]["url"]
+                        src_name = BUNDLE_SOURCES[sid]["name"]
+                        break
+            out.append({
+                "name": s["name"], "diff": s["diff"], "fourk_plan": s["fourk_plan"], "fourk_price": s["fourk_price"],
+                "base_plan": s["base_plan"], "base_price": s["base_price"], "price_note": s["price_note"],
+                "where": (fr or {}).get("where", "앱·웹"), "path": (fr or {}).get("path", "요금제 관리에서 변경"),
+                "trap": (fr or {}).get("trap", ""), "clicks": (fr or {}).get("clicks"),
+                "source_url": src_url, "source_name": src_name, "genrank_url": s["genrank_url"],
+            })
+        return out
+
     @app.get("/")
     def home():
-        today = _today()
+        fk = store.get("fourk") or {}
         try:
-            hw = _hw()
-        except Exception:  # noqa: BLE001 — 응답을 만들지 못해도 화면에는 한국어 안내를 보여 준다
+            if not isinstance(fk, dict) or not fk.get("totals"):
+                raise RuntimeError("no fourk snapshot")
+        except Exception:  # noqa: BLE001 — 스냅샷을 읽지 못해도 화면에는 한국어 안내를 보여 준다
             return render_template(
-                "home_v7.html", page="home", fatal_error=True, hw=None, hero=None, deck=[],
-                diff_cards=[], needs=[], submitted=False, summ=None, next_night=_next_night(25),
-                ics_url="/homework.ics?day=25", share_line="", picker_groups=[], day=25,
-                response_rows=[], sandbox_cards=[], deck_json="[]", checked_day=BUNDLE_CHECKED,
-                sources=BUNDLE_SOURCES, last_checked=None, last_checked_week=None,
-                cron_last_checked=None,
-                meta=_meta("지금 숙제 카드를 만들지 못했습니다 — 다녀왔습니다",
-                           "GenRank.com API 응답이 오지 않아 저장된 스냅샷으로 다시 시도합니다.",
+                "home_v8.html", page="home", fatal_error=True, seed="", rounds=[], score=None, dev=None,
+                fourk={"range": {"from": None, "to": None, "weeks": 0},
+                       "totals": {"responses": 0, "hits": 0, "mapped": 0, "feature": 0, "device": 0},
+                       "services": [], "questions": [], "week_stats": [],
+                       "weekly": {"latest_week": None, "previous_week": None, "latest_services": [],
+                                  "previous_services": [], "new_services": [], "dropped_services": [],
+                                  "latest_counts": {"responses": 0, "hits": 0, "device": 0},
+                                  "previous_counts": {"responses": 0, "hits": 0, "device": 0}}},
+                services=[], questions4k=[], week_rows=[], lowpaths=[], evidence_url=GENRANK_HOME,
+                qr_url="/qr.svg?d=", tv_url="", share_url="", ics_url="/homework.ics?day=25",
+                binomial_pct=F4K.binomial_pct(5, 4), range_from=None, range_to=None, range_weeks=0,
+                bundles_checked=BUNDLE_CHECKED, bundle_sources=BUNDLE_SOURCES, v8_json="{}",
+                meta=_meta("지금 4K 측정값을 읽지 못했습니다 — 보이는 만큼만",
+                           "GenRank.com API 응답 스냅샷을 읽는 중 문제가 생겼습니다. 잠시 뒤 다시 열어 주세요.",
                            "og-home.png", "/"))
-        needs, submitted = _parse_needs(request.args)
-        try:
-            day = max(1, min(31, int(request.args.get("day") or 25)))
-        except ValueError:
-            day = 25
-        cards = hw["cards"]
-        idx = {c["id"]: c for c in cards}
-        hero = idx.get(request.args.get("card") or "") or hw["hero"]
-        deck = hw["diff_cards"] + [c for c in hw["request_cards"]][:24]
-        # deck에서 hero를 맨 앞으로 (카드가 없으면 빈 덱)
-        deck = ([hero] + [c for c in deck if c["id"] != hero["id"]]) if hero else []
-        summ = HW.summary_for_services(hw, needs) if submitted else {"needs": [], "cards": [], "diff": [], "request": [], "ok": [], "total": 0, "diff_count": 0, "request_count": 0, "max_diff": 0}
-        next_night = _next_night(day)
-        ics_qs = "&".join(f"need={quote(k, safe='')}" for k in needs) + (f"&day={day}" if needs else f"day={day}")
-        ics_url = "/homework.ics?" + ics_qs
-        share = HW.share_line(hw, summ)
-        picker_groups = []
-        for g in BUNDLE_GROUPS:
-            items = []
-            for svc in BUNDLE_SERVICES:
-                if svc["group"] != g["key"]:
-                    continue
-                tiers = {t[0]: t for t in svc["tiers"]}
-                dft = tiers[svc["default"]]
-                items.append({"key": svc["key"], "name": svc["name"], "checked": svc["key"] in needs,
-                              "price_label": f"{dft[1]} {dft[2]:,}원",
-                              "diff_count": sum(1 for c in hw["diff_cards"] if c["service_key"] == svc["key"]),
-                              "request_count": sum(1 for c in hw["request_cards"] if c["service_key"] == svc["key"])})
-            picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
-        # 첫 HTML에 GenRank.com 상세 링크를 넉넉히 — 질문 29 × AI 6곳 응답 목록(174개)
-        response_rows = []
-        for slug, q in edition.questions.items():
-            m = edition.models
-            entry = {"slug": slug, "text": q.get("text"), "genrank_url": edition.question_url(slug),
-                     "local_url": f"/q/{slug}/", "models": []}
-            for s_ in m:
-                entry["models"].append({"short": s_.get("short") or s_.get("name"),
-                                        "genrank_url": edition.question_url(slug),
-                                        "local_url": f"/q/{slug}/"})
-            response_rows.append(entry)
-        last = _live_check(settings)
-        cron_last = _cron_last_checked(settings)
-        diff_cards = hw["diff_cards"]
-        title = (f"다녀왔습니다 — AI가 '직접 확인하세요'라고 떠넘긴 {hw['request']['responses']}편, "
-                 f"대신 확인하고 왔습니다 (공식가와 다른 가격 {hw['prices']['diff']}건)")
-        desc = (f"GenRank.com {edition.week_start} 주차 구독 관련 {hw['total_responses']}답변에서 AI가 '확인하세요·참고하세요·"
-                f"공식 홈페이지'라고 떠넘긴 문장 {hw['request']['sentences']}개를 찾아 공식 요금표와 대조했습니다. "
-                f"공식가와 다른 가격 {hw['prices']['diff']}건(쿠팡 와우 4,990원 vs 7,890원 등), "
-                f"가장 자주 확인을 요구한 AI는 {hw['request']['top_model']['short']} {hw['request']['top_model']['responses']}편. "
-                f"내 구독만 골라 이번 주 숙제·결제 전날 .ics 알림·한 줄 공유 카드를 받습니다. 출처: GenRank.com")
+        k_raw = request.args.get("k")
+        seed = F4K.normalize_seed(k_raw) if k_raw else F4K.seed_code(os.urandom(8).hex())
+        rounds = F4K.rounds_for_seed(seed)
+        score_raw = request.args.get("s")
+        score = int(score_raw) if (score_raw is not None and re.fullmatch(r"[0-5]", str(score_raw))) else None
+        dev = (request.args.get("dev") or "").strip().lower()
+        dev = dev if dev in ("phone", "laptop", "tv") else None
+        site = (request.url_root or "http://localhost:5000/").rstrip("/")
+        sval = score if score is not None else 0
+        share_url = f"{site}/?k={seed}&s={sval}&dev={dev or 'phone'}"
+        tv_url = f"{site}/?k={seed}&s={sval}&dev=tv"
+        qr_url = "/qr.svg?d=" + quote(tv_url, safe="")
+        services = fk.get("services") or []
+        week_rows = [{
+            "week": w.get("week"), "responses": w.get("responses", 0), "hits": w.get("hits", 0),
+            "device": w.get("device", 0),
+            "services": sorted((w.get("entity_responses") or {}).keys(),
+                               key=lambda n: (-(w.get("entity_responses") or {}).get(n, 0), n)),
+        } for w in (fk.get("week_stats") or [])]
+        qs4k = fk.get("questions") or []
+        main_q = fk.get("main_question") or (qs4k[0] if qs4k else None)
+        evidence_url = (main_q or {}).get("genrank_url") or GENRANK_HOME
+        lowpaths = _v8_lowpaths(fk)
+        rng = fk.get("range") or {}
+        totals = fk.get("totals") or {}
+        v8_payload = {"seed": seed, "rounds": rounds, "score": score, "dev": dev, "totals": totals}
+        brand = "보이는 만큼만"
+        tagline = "AI가 권한 4K 요금제, 이 화면에서 4K를 맞힐 수 있는지 다섯 판"
+        title = f"{brand} — {tagline}"
+        desc = (f"GenRank.com 영상 스트리밍 질문 7개 × 최근 {rng.get('weeks', 0)}주 AI 답변 {totals.get('responses', 0)}편 중 "
+                f"{totals.get('hits', 0)}편이 4K를 언급, {totals.get('feature', 0)}편이 장점으로 들었습니다. "
+                f"어떤 화면으로 보는지 묻거나 조건으로 단 답은 {totals.get('device', 0)}편. 같은 장면을 4K와 1080p로 만들어 "
+                f"이 화면 화소에서 다섯 판을 맞혀 보는 도구 — AI가 4K를 내세운 서비스 {len(services)}곳과 4K 웃돈, "
+                f"스탠다드로 낮추는 길, 결제 전날 .ics, 성적 QR. 출처: GenRank.com")
         jsonld = {
             "@context": "https://schema.org", "@type": "WebApplication",
-            "name": APP_NAME, "alternateName": "다녀왔습니다 — AI 확인 요청 대신 확인 리포트",
-            "url": request.url_root.rstrip("/") + "/",
-            "applicationCategory": "UtilitiesApplication", "operatingSystem": "Web",
+            "name": brand, "alternateName": "보이는 만큼만 — 4K 다섯 판",
+            "url": site + "/", "applicationCategory": "EntertainmentApplication", "operatingSystem": "Web",
             "inLanguage": "ko-KR", "description": desc,
             "isBasedOn": {"@type": "Dataset", "name": "GenRank.com AI 추천 지수", "url": GENRANK_HOME},
         }
-        sandbox = [c for c in hw["request_cards"] if c["service_key"]][:18]
-        deck_fields = ("id", "quote", "service_name", "service_key", "said_label", "actual_text", "actual_label",
-                       "diff_label", "stamp_headline", "stamp_detail", "verdict", "verdict_class", "severity",
-                       "model_short", "question", "genrank_url", "local_url", "card_url", "note", "request_kind",
-                       "occurrences", "checked", "cancel_where", "cancel_path", "cancel_clicks", "cancel_trap")
-        deck_json = json.dumps([
-            {**{k: c.get(k) for k in deck_fields}, "source": c.get("source")} for c in deck
-        ], ensure_ascii=False)
-        return render_template(
-            "home_v7.html", page="home", hw=hw, hero=hero, deck=deck, diff_cards=diff_cards,
-            deck_json=deck_json, fatal_error=False,
-            needs=needs, submitted=submitted, summ=summ, next_night=next_night, ics_url=ics_url,
-            share_line=share, picker_groups=picker_groups, day=day,
-            response_rows=response_rows, sandbox_cards=sandbox,
-            checked_day=BUNDLE_CHECKED, sources=BUNDLE_SOURCES,
-            last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
-            last_checked_week=last.get("week"), cron_last_checked=cron_last,
+        html = render_template(
+            "home_v8.html", page="home", fatal_error=False, seed=seed, rounds=rounds, score=score, dev=dev,
+            fourk=fk, services=services, questions4k=qs4k, week_rows=week_rows, lowpaths=lowpaths,
+            evidence_url=evidence_url, qr_url=qr_url, tv_url=tv_url, share_url=share_url,
+            ics_url="/homework.ics?day=25", binomial_pct=F4K.binomial_pct(5, 4),
+            range_from=rng.get("from"), range_to=rng.get("to"), range_weeks=rng.get("weeks", 0),
+            bundles_checked=BUNDLE_CHECKED, bundle_sources=BUNDLE_SOURCES,
+            v8_json=json.dumps(v8_payload, ensure_ascii=False),
+            app_name=brand, app_tagline=tagline,
             meta=_meta(title, desc, "og-home.png", "/", jsonld),
         )
+        return html.replace("__GENRANK_LINK_COUNT__", str(html.count('href="https://www.genrank.com')))
 
     @app.get("/cards/")
     def cards_index():
@@ -526,11 +572,20 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         hw = _hw()
         last = _live_check(settings)
         cron_last = _cron_last_checked(settings)
+        fk = store.get("fourk") or {}
+        week_rows = [{
+            "week": w.get("week"), "responses": w.get("responses", 0), "hits": w.get("hits", 0),
+            "device": w.get("device", 0),
+            "services": sorted((w.get("entity_responses") or {}).keys(),
+                               key=lambda n: (-(w.get("entity_responses") or {}).get(n, 0), n)),
+        } for w in (fk.get("week_stats") or [])]
         title = f"이번 주 다녀온 기록 — {hw['week_start']} 주차 | {APP_NAME}"
         desc = (f"GenRank.com {hw['week_start']} 주차 숙제 기록: 확인 요청 {hw['request']['responses']}편({hw['request']['sentences']}문장), "
                 f"공식가와 다른 가격 {hw['prices']['diff']}건, 맞음 {hw['prices']['match']}건, 확인 불가 {hw['prices']['unknown']}건, "
-                f"해지 경로 안내 {hw['cancel_path']['responses']}편. 매일 04:00 KST Vercel Cron이 새 주차를 확인합니다.")
-        return render_template("weekly.html", page="weekly", hw=hw,
+                f"해지 경로 안내 {hw['cancel_path']['responses']}편. 영상 스트리밍 질문 7개 4K 집계: 답변 {(fk.get('totals') or {}).get('responses', 0)}편 중 "
+                f"4K 언급 {(fk.get('totals') or {}).get('hits', 0)}편 · 기기 조건 {(fk.get('totals') or {}).get('device', 0)}편. "
+                f"매일 04:00 KST Vercel Cron이 새 주차를 확인합니다.")
+        return render_template("weekly.html", page="weekly", hw=hw, fourk=fk, week_rows=week_rows,
                                last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
                                last_checked_week=last.get("week"), cron_last_checked=cron_last,
                                checked_day=BUNDLE_CHECKED,
@@ -842,6 +897,33 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         return resp
 
     # ------------------------------------------------------------------ API
+    @app.get("/qr.svg")
+    def qr_svg_route():
+        """로컬 QR 코드 SVG — TV에서도 풀기(성적·시드를 주소에 담은 링크). 외부 서비스 호출 없음."""
+        data = (request.args.get("d") or "").strip()
+        if not data or len(data.encode("utf-8")) > 106:
+            return Response("QR 코드로 담을 주소가 없거나 너무 깁니다 (최대 106바이트).", status=400,
+                            mimetype="text/plain; charset=utf-8")
+        try:
+            svg = qr_svg(data)
+        except ValueError as exc:
+            return Response(str(exc), status=400, mimetype="text/plain; charset=utf-8")
+        resp = Response(svg, mimetype="image/svg+xml; charset=utf-8")
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+
+    @app.get("/api/fourk")
+    def api_fourk():
+        """4K 실측 집계 JSON — 9주 totals·서비스 카드·주간 변화."""
+        fk = store.get("fourk") or {}
+        out = {k: fk.get(k) for k in ("generated_at", "attribution", "slug_set", "range", "totals", "services",
+                                      "questions", "main_question", "weekly", "models")}
+        out["week_stats"] = [{k: w.get(k) for k in ("week", "questions", "responses", "hits", "mapped", "feature",
+                                                      "device", "entity_responses")} for w in (fk.get("week_stats") or [])]
+        resp = make_response(jsonify(out))
+        resp.headers["Cache-Control"] = "public, max-age=300"
+        return resp
+
     @app.get("/api/edition-status")
     def edition_status():
         out = {
@@ -890,7 +972,21 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "cards": len(hwd["cards"]),
             "top_model": hwd["request"]["top_model"],
         }
-        out["refresh_policy"] = "매주 일요일 새 측정이 올라오면 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 GenRank.com API에서 다시 받아 에디션을 다시 만듭니다."
+        fk = store.get("fourk") or {}
+        ft = fk.get("totals") or {}
+        fw = fk.get("weekly") or {}
+        out["fourk"] = {
+            "weeks": (fk.get("range") or {}).get("weeks", 0),
+            "range_from": (fk.get("range") or {}).get("from"),
+            "range_to": (fk.get("range") or {}).get("to"),
+            "responses": ft.get("responses", 0), "hits": ft.get("hits", 0),
+            "mapped": ft.get("mapped", 0), "feature": ft.get("feature", 0), "device": ft.get("device", 0),
+            "services": len(fk.get("services") or []),
+            "latest_week": fw.get("latest_week"), "previous_week": fw.get("previous_week"),
+            "new_services": fw.get("new_services") or [], "dropped_services": fw.get("dropped_services") or [],
+            "latest_counts": fw.get("latest_counts") or {},
+        }
+        out["refresh_policy"] = "매주 일요일 새 측정이 올라오면 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 GenRank.com API에서 다시 받아 에디션과 4K 집계(fourk.json)를 다시 만듭니다."
         out["weekly_refresh"] = {"cron_endpoint": "/api/cron/weekly-edition", "vercel_cron": "0 19 * * * (UTC) = 매일 04:00 KST",
                                   "method": "GET /runs 로 최신 완료 주를 보고, 새 주면 같은 API 경로로 다시 받아 갱신"}
         resp = make_response(jsonify(out))
@@ -916,6 +1012,17 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             store["insights"] = Insights(new_ed)
             store["hw_key"] = None
             store["hw"] = None
+            try:
+                prev_fk = store.get("fourk") or {}
+                new_fk = F4K.append_latest_week(prev_fk, new_ed.data,
+                                                generated_at=datetime.now(KST).isoformat(timespec="seconds"))
+                store["fourk"] = new_fk
+                write_cached_fourk(new_fk, Path(settings.cache_dir) / "fourk.json")
+                info["fourk_rebuilt"] = True
+                info["fourk_week"] = (new_fk.get("weekly") or {}).get("latest_week")
+                info["fourk_totals"] = new_fk.get("totals")
+            except Exception as exc:  # noqa: BLE001
+                info["fourk_error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
         info["ok"] = info.get("action") not in ("error", "api_error", "auth_error")
         info["schedule"] = "0 19 * * * (UTC) = 매일 04:00 KST · 새 측정 주가 올라왔을 때만 다시 받음"
         info["cron_schedule_header"] = request.headers.get("x-vercel-cron-schedule")
@@ -937,11 +1044,16 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     @app.get("/healthz")
     def healthz():
         hwd = _hw()
+        fk = store.get("fourk") or {}
+        ft = fk.get("totals") or {}
         return jsonify({"ok": True, "app": APP_NAME, "version": BUILD_VERSION,
                         "week_start": edition.week_start, "entities": len(edition.entities),
                         "questions": len(edition.questions),
                         "homework_cards": len(hwd["cards"]), "diff_cards": hwd["prices"]["diff"],
-                        "request_sentences": hwd["request"]["sentences"]})
+                        "request_sentences": hwd["request"]["sentences"],
+                        "fourk_responses": ft.get("responses", 0), "fourk_hits": ft.get("hits", 0),
+                        "fourk_feature": ft.get("feature", 0), "fourk_device": ft.get("device", 0),
+                        "fourk_services": len(fk.get("services") or [])})
 
     # ------------------------------------------------------------------ SEO
     @app.get("/robots.txt")

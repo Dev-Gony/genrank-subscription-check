@@ -1,12 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
-<nav class="crumbs" aria-label="위치"><a href="/">오늘의 숙제</a><span>/</span><span aria-current="page">방법·출처</span></nav>
+<nav class="crumbs" aria-label="위치"><a href="/">보이는 만큼만</a><span>/</span><span aria-current="page">방법·출처</span></nav>
 <header class="cat-hero">
   <p class="kicker">방법·출처·API·개인정보</p>
   <h1>이 도구는 어떻게 데이터를 쓰나</h1>
-  <p class="lede"><strong>다녀왔습니다</strong>는 GenRank.com API v2 주간 스냅샷의 구독 답변 <strong>29문항 × AI 6곳 = 174편 응답 원문</strong>에서 AI가 <strong>‘확인하세요 · 확인하는 것이 좋 · 참고하세요 · 공식 홈페이지’</strong>라고 떠넘긴 문장(53편·74문장)을 찾아, 응답에 적힌 <strong>가격 숫자 192건</strong>을 2026-12-22 공식 요금표와 대조(맞음 135 · 다름 12 · 확인 불가 41)해 도장을 찍는 개인 도구입니다. 첫 화면은 한 줄 제목·숫자 3개·판정 카드 1장뿐이고, AI 답변을 붙여넣는 입력창은 없습니다 — 데이터는 서버가 GenRank.com API에서 직접 읽습니다. 이 페이지 아래 ‘v6 번들 계산기’는 이전 버전(공식 번들 21종 DP 재조합)의 방법 설명입니다.</p>
+  <p class="lede"><strong>보이는 만큼만</strong>은 GenRank.com API v2의 영상 스트리밍 질문 7개 × 최근 9주 응답 원문(462편)에서 4K류 표현이 든 문장(60편 · 장점 서술 52편 · 기기 조건 10편)을 뽑고, 같은 장면을 4K와 1080p로 각각 리샘플링해 이 화면 화소에 1:1로 그린 다섯 판입니다. 이 페이지 아래의 v7·v6·v5 설명은 같은 저장소에서 계속 동작하는 이전 버전(/cards/ · /weekly/ · /bundle)의 방법입니다.</p>
   <p class="source-line">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
 </header>
+
+<section class="sheet" id="v8-method">
+  <div class="sheet-head"><span class="num">00</span><h2>v8 — 「보이는 만큼만」은 어떻게 계산하나</h2><span class="sheet-note">GenRank.com {{ week_start }} · 영상 스트리밍 질문 7개 × 9주</span></div>
+  <ul class="how-list">
+    <li><strong>4K 문장 추출:</strong> <code>/questions/{slug}/results?week=</code>의 <code>response_text</code>에서 URL을 지우고 <code>4K|UHD|초고화질|HDR|돌비</code>가 든 문장을 뽑습니다 → 462편 중 60편.</li>
+    <li><strong>서비스 귀속·장점 판정:</strong> 같은 줄(또는 바로 위 3줄 문맥)의 서비스 이름으로 귀속 → 55편 연결, 그중 지원·화질·요금제·프리미엄 같은 표현이 있는 52편을 ‘4K를 장점으로 들음’으로 셈.</li>
+    <li><strong>시청 기기를 묻거나 조건으로 단 답:</strong> “TV 대화면으로 보려면”, “주로 시청하는 기기(스마트폰·PC·스마트TV)를 알려주시면”, “실제 시청 환경이 4K를 지원하는지 확인” 같은 문장 → 10편 (나머지 50편은 화면을 묻지 않음).</li>
+    <li><strong>서비스 카드:</strong> AI 6곳 중 그 서비스의 4K를 언급한 모델 수(내림차순) · 4K 웃돈 = 가장 낮은 4K 요금제 − 그 아래 요금제(<code>genrank/fourk.py</code> <code>FOURK_PRICES</code>, 공식 요금표 {{ checked_day }} 확인) · 카드마다 <code>https://www.genrank.com/ko-kr/q/{슬러그}</code> 질문 원문 링크.</li>
+    <li><strong>화질 시험지:</strong> <code>scripts/make_scenes.py</code>가 수학 규칙으로 만든 3840×2160 장면 5종(외부 사진 없음 · 저작권 0). 브라우저가 4K 원본을 1920×1080으로 리샘플링하고, 캔버스를 <code>CSS 크기 × devicePixelRatio</code> 화소 그대로(390×220×3 = 1170×660) 가운데를 잘라 1:1로 그립니다 — 해상도만 다릅니다.</li>
+    <li><strong>문제 5판:</strong> 시드(<code>?k=</code>) → FNV-1a → mulberry32 → 장면 순서와 판마다 A/B 중 4K인 쪽을 정합니다(같은 시드 = 같은 문제). <code>?s=&lt;0~5&gt;</code>로 결과를 바로 열고 <code>?dev=phone|laptop|tv</code>로 성적표 칸을 정합니다.</li>
+    <li><strong>화면 판정·확률:</strong> 화면 화소 = <code>screen.width × dpr × screen.height × dpr</code> 를 4K 8,294,400화소와 비교, <code>(dynamic-range: high)</code> HDR 지원 여부 표시. 찍어서 4판 이상 맞힐 확률 = 이항분포 <code>P(X≥4)=18.75%</code> → “19%”.</li>
+    <li><strong>QR:</strong> <code>genrank/qr.py</code>(순수 파이썬 · ISO/IEC 18004 바이트 모드 · EC L · 버전 1~5)가 <code>/qr.svg?d=</code>로 로컬 생성.</li>
+    <li><strong>주간 자동 갱신:</strong> Vercel Cron(매일 04:00 KST) → <code>/api/cron/weekly-edition</code> → 새 측정 주면 에디션과 <code>fourk.json</code>(최신 주 합산 · 지난 8주 유지)을 다시 계산. “이번 주 AI가 새로 4K를 내세운 서비스”를 지난주와 비교합니다.</li>
+    <li><strong>개인정보:</strong> 로그인·입력 없음. 성적표·누적은 브라우저 localStorage(<code>bokm-v8</code>)와 주소 파라미터로만 다뤄 서버에 저장하지 않습니다.</li>
+  </ul>
+</section>
 
 <section class="sheet" id="v7-method">
   <div class="sheet-head"><span class="num">00</span><h2>v7 — 「다녀왔습니다」는 어떻게 계산하나</h2><span class="sheet-note">GenRank.com {{ week_start }} · 공식 요금표 {{ checked_day }} 확인</span></div>

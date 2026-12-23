@@ -35,6 +35,7 @@
 </head>
 <body data-page="{{ page }}">
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+{% block masthead %}
 <header class="masthead">
   <div class="masthead-top">
     <a class="wordmark" href="/">
@@ -56,9 +57,11 @@
     <a href="{{ genrank_home }}" target="_blank" rel="noopener">출처: GenRank.com</a>
   </div>
 </header>
+{% endblock %}
 <main id="main">
 {% block content %}{% endblock %}
 </main>
+{% block footer %}
 <footer class="site-footer">
   <p class="footer-brand">{{ app_name }} <span>{{ app_tagline }}</span></p>
   <p class="footer-line">순위·언급률·대안·인용 출처는 GenRank.com API v2의 {{ week_start }} 주차 측정값(방법론 v{{ methodology_version }})으로 계산했습니다. {{ rank_disclaimer }}</p>
@@ -73,6 +76,7 @@
   <p class="footer-fine">만든 사람 김권이 (참가 번호 0252) · GenRank.com 공모전 2027 개발 트랙 출품작 · 스냅샷 {{ edition.generated_at[:16].replace('T', ' ') }} KST</p>
   <p class="edition-status" id="edition-status" aria-live="polite">저장된 스냅샷: {{ week_start }} 주 ({{ week_label }}) · GenRank.com 최신 주 확인 중…</p>
 </footer>
+{% endblock %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

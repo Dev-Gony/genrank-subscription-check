@@ -70,13 +70,14 @@ def wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
     return lines
 
 
-def base(kicker: str, title: str, subtitle: str, footer_right: str = "") -> Image.Image:
+def base(kicker: str, title: str, subtitle: str, footer_right: str = "", brand: str = "다녀왔습니다",
+         tagline: str = "AI가 '확인하세요'라고 한 것, 대신 확인하고 왔습니다") -> Image.Image:
     img = Image.new("RGB", (W, H), PAPER)
     d = ImageDraw.Draw(img)
     d.rectangle([30, 30, W - 30, H - 30], outline=INK, width=3)
     # 머리말
-    d.text((70, 66), "다녀왔습니다", font=font(SERIF, 34), fill=INK)
-    d.text((300, 76), "AI가 '확인하세요'라고 한 것, 대신 확인하고 왔습니다", font=font(SANS, 22), fill=ACCENT)
+    d.text((70, 66), brand, font=font(SERIF, 34), fill=INK)
+    d.text((300, 76), tagline, font=font(SANS, 22), fill=ACCENT)
     d.line([70, 124, W - 70, 124], fill=INK, width=3)
 
     d.text((70, 156), kicker, font=font(SANS, 26), fill=ACCENT)
@@ -109,19 +110,38 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     stamp = f"측정 주 {ed.week_start} ({ed.week_label}) · 방법론 v{ed.methodology_version}"
 
-    # 홈 (v7 「다녀왔습니다」)
+    # 홈 (v8 「보이는 만큼만」) — 4K 실측 집계
     from genrank import homework as HW
+    from genrank import fourk as F
     hw = HW.build_homework(ed)
-    base("다녀왔습니다 · GenRank.com {} 주차".format(ed.week_start),
-         f"AI가 '직접 확인하세요'라고 떠넘긴 {hw['request']['responses']}편,\n대신 확인하고 왔습니다.",
-         f"확인 요청 {hw['request']['responses']}편({hw['request']['sentences']}문장) · 공식가와 다른 가격 {hw['prices']['diff']}건 · 숙제 카드 {len(hw['cards'])}장",
-         stamp).save(out / "og-home.png")
+    fk = F.build_from_raw(ROOT.parent / ".." / "2026-12-23-genrank-v8" / "raw" / "video", ed.data) if False else None
+    try:
+        fk_path = ROOT / "data" / "fourk.json"
+        fk = json.loads(fk_path.read_text(encoding="utf-8")) if fk_path.is_file() else None
+    except Exception:
+        fk = None
+    brand8 = "보이는 만큼만"
+    tag8 = "AI가 권한 4K 요금제, 이 화면에서 4K를 맞힐 수 있는지 다섯 판"
+    if fk:
+        wt = fk["totals"]
+        base(f"{brand8} · GenRank.com {ed.week_start} 주차",
+             "AI는 4K 요금제를 권했습니다.\n어느 쪽이 4K인지 맞혀 보세요.",
+             f"영상 스트리밍 질문 7개 × 최근 {fk['range']['weeks']}주 AI 답 {wt['responses']}편 중 4K 언급 {wt['hits']}편(장점 {wt['feature']}편) · "
+             f"기기 조건 {wt['device']}편 · AI가 4K를 내세운 서비스 {len(fk['services'])}곳",
+             stamp, brand=brand8, tagline=tag8).save(out / "og-home.png")
+        w = fk["weekly"]
+        base("주간 기록 · 4K 집계",
+             "이번 주 AI가 새로 4K를 내세운 서비스\n" + " · ".join(w["new_services"]) if w["new_services"] else "이번 주 4K 집계",
+             f"측정 주 {w['latest_week']} · 지난주 {w['previous_week']} 대비 · 이번 주 4K 언급 {w['latest_counts']['hits']}편 · "
+             f"누적 {fk['range']['weeks']}주 {wt['hits']}편",
+             stamp, brand=brand8, tagline=tag8).save(out / "og-weekly.png")
+    else:
+        base(f"{brand8} · GenRank.com {ed.week_start} 주차",
+             "AI는 4K 요금제를 권했습니다.\n어느 쪽이 4K인지 맞혀 보세요.",
+             "영상 스트리밍 질문 7개 × AI 6곳 응답 원문에서 4K 집계", stamp, brand=brand8, tagline=tag8).save(out / "og-home.png")
     base("숙제 카드", f"AI가 남긴 숙제 {len(hw['cards'])}장 —\n빨간 도장 찍어 두었습니다",
          f"다름 {hw['prices']['diff']} · 확인 요청 {hw['request']['sentences']}문장 · 맞음 {len(hw['ok_cards'])}묶음 · 공식 요금표 {hw['week_start']} 기준",
          stamp).save(out / "og-cards.png")
-    base("주간 기록", f"확인 요청 {hw['request']['responses']}편 ·\n공식가와 다른 가격 {hw['prices']['diff']}건",
-         f"가장 자주 확인을 요구한 AI: {hw['request']['top_model']['short']} {hw['request']['top_model']['responses']}편 · 해지 경로 안내 {hw['cancel_path']['responses']}편",
-         stamp).save(out / "og-weekly.png")
     base("숙제 카드 · 상세", "AI 원문과 공식 요금표를 맞대어\n도장을 찍었습니다",
          "AI가 남긴 말 · 판정 도장 · 공식 출처와 확인일 · GenRank.com 원문 링크", stamp).save(out / "og-card.png")
     for c in hw["diff_cards"]:
