@@ -1,12 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-<nav class="crumbs" aria-label="위치"><a href="/">오늘 밤의 점검</a><span>/</span><span aria-current="page">방법·출처</span></nav>
+<nav class="crumbs" aria-label="위치"><a href="/">오늘의 숙제</a><span>/</span><span aria-current="page">방법·출처</span></nav>
 <header class="cat-hero">
   <p class="kicker">방법·출처·API·개인정보</p>
   <h1>이 도구는 어떻게 데이터를 쓰나</h1>
-  <p class="lede"><strong>구독 번들 재조합</strong>은 매달 카드 결제일 전날 밤, 쓰는 구독을 한국 공식 번들 요금제(네이버 멤버십 업그레이드·유독 더블 스트리밍·티빙×웨이브·디즈니+ 티빙 웨이브·쿠팡 와우·Apple One 등)로 다시 짜서 <strong>최저가 조합·아끼는 돈·해지 순서(클릭 수)</strong>를 즉석에서 계산하는 개인 도구입니다. GenRank.com의 주간 측정값(AI 6곳 언급률·순위·답변 엔티티)과 공식 요금표를 겹쳐, AI가 말하지 않은 최저가 경로까지 찾아냅니다.</p>
+  <p class="lede"><strong>다녀왔습니다</strong>는 GenRank.com API v2 주간 스냅샷의 구독 답변 <strong>29문항 × AI 6곳 = 174편 응답 원문</strong>에서 AI가 <strong>‘확인하세요 · 확인하는 것이 좋 · 참고하세요 · 공식 홈페이지’</strong>라고 떠넘긴 문장(53편·74문장)을 찾아, 응답에 적힌 <strong>가격 숫자 192건</strong>을 2026-12-22 공식 요금표와 대조(맞음 135 · 다름 12 · 확인 불가 41)해 도장을 찍는 개인 도구입니다. 첫 화면은 한 줄 제목·숫자 3개·판정 카드 1장뿐이고, AI 답변을 붙여넣는 입력창은 없습니다 — 데이터는 서버가 GenRank.com API에서 직접 읽습니다. 이 페이지 아래 ‘v6 번들 계산기’는 이전 버전(공식 번들 21종 DP 재조합)의 방법 설명입니다.</p>
   <p class="source-line">측정 주 {{ week_start }} ({{ week_label }}) · 방법론 v{{ methodology_version }} · 스냅샷 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 출처: GenRank.com</p>
 </header>
+
+<section class="sheet" id="v7-method">
+  <div class="sheet-head"><span class="num">00</span><h2>v7 — 「다녀왔습니다」는 어떻게 계산하나</h2><span class="sheet-note">GenRank.com {{ week_start }} · 공식 요금표 {{ checked_day }} 확인</span></div>
+  <ul class="how-list">
+    <li><strong>입력(사용자):</strong> 없음. 첫 화면의 판정 카드는 모두 GenRank.com API 원문에서 계산됩니다. 사용자는 [다음 숙제 →]로 카드를 넘기거나, 쓰는 구독을 골라 그 구독에 붙은 숙제만 추립니다(선택은 브라우저 localStorage에만 저장).</li>
+    <li><strong>확인 요청 문장:</strong> <code>response_text</code>를 줄·문장 단위로 나눠 <code>확인하세요|확인해 보세요|확인하시기|확인 바라|확인해 주세요|확인하십시오</code>(39편·48문장) · <code>확인하는/확인하시는 것이/게 좋</code>(21편·22문장) · <code>참고하세요</code> 패밀리(1편) · <code>공식 홈페이지</code>(2편·3문장)를 찾습니다 → 합집합 53편·74문장, 모델별 Claude 25 · ChatGPT 9 · 네이버 AI탭 9 · Gemini 4 · 구글 AI 개요 4 · 네이버 AI 브리핑 2. <code>문의하세요</code>는 0편.</li>
+    <li><strong>가격 대조:</strong> 문장 속 <code>N원</code>(<code>7천890원</code> 축약 포함)을 가장 가까운 서비스 이름에 귀속시켜 <code>genrank/bundles.py</code> 공식 등급·번들 금액과 비교합니다. 맞음(공식가와 같은 금액) 135건 · 확인 불가(할인·연간·학생·듀오·묶음·타 상품·해외가 문맥) 41건 · 다름 12건.</li>
+    <li><strong>다름 12건의 검증:</strong> 자동 파싱이 뽑은 후보에 대해 사람이 원문 문장·공식가를 교차 확인한 목록이며, 요청마다 ① 원문 안에 그 문장이 있는지 ② 공식가가 정말 요금표 값인지(<code>bundles.SERVICES</code> 등급 또는 <code>bundles.OPTIONS</code> 금액)를 검사합니다. 문장이 사라진 새 주차에는 카드가 자동으로 빠집니다.</li>
+    <li><strong>해지 경로 안내 유무:</strong> <code>해지|구독 취소|취소 방법|요금제 관리|멤버십 관리</code>가 있는 응답 → 17편(10%).</li>
+    <li><strong>주간 자동 갱신:</strong> Vercel Cron(매일 04:00 KST) → <code>/api/cron/weekly-edition</code> → 새 측정 주면 <code>/questions/{slug}/results</code>의 <code>response_text</code>까지 다시 받아 <code>edition.json</code>을 쓰고, 숙제 카드·통계를 다시 계산합니다.</li>
+  </ul>
+</section>
 
 <section class="sheet" id="bundle-method">
   <div class="sheet-head"><span class="num">00</span><h2>v6 — 구독 번들 재조합은 어떻게 계산하나</h2><span class="sheet-note">공식 요금표 {{ checked_day }} 확인 · GenRank.com {{ week_start }}</span></div>

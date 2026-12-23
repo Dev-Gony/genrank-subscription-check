@@ -50,8 +50,9 @@ from genrank.bundles import (AI_WEIGHT_MODES as BUNDLE_AI_MODES, CHECKED as BUND
                              objective_formula as bundle_objective_formula, pair_finding as bundle_pair,
                              receipt_svg as bundle_receipt, solve as bundle_solve)
 from genrank.weekly import load_cached_edition, refresh_if_newer
+from genrank import homework as HW
 
-BUILD_VERSION = "6.0.0"
+BUILD_VERSION = "7.0.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
 SEED_NEEDS = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
@@ -252,7 +253,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     settings = settings or Settings.from_env()
     bundled = edition or load_edition()
     edition = bundled if edition is not None else load_cached_edition(settings.cache_dir, bundled)
-    store = {"current": edition, "insights": Insights(edition)}
+    store = {"current": edition, "insights": Insights(edition), "hw_key": None, "hw": None}
     edition = _EditionProxy(store)
     insights = _InsightsProxy(store)
 
@@ -312,6 +313,26 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     def _today() -> date:
         return datetime.now(KST).date()
 
+    def _hw() -> dict:
+        """현재 에디션에서 「다녀왔습니다」 수치·카드를 계산한다 (에디션이 바뀌면 다시 계산)."""
+        cur = store["current"]
+        key = (cur.week_start, cur.generated_at)
+        if store.get("hw_key") != key or store.get("hw") is None:
+            store["hw"] = HW.build_homework(cur)
+            store["hw_key"] = key
+        return store["hw"]
+
+    def _next_night(day: int):
+        today = _today()
+        charge = next_billing_date(today, day)
+        night = charge - timedelta(days=1)
+        if night < today:
+            nxt = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+            charge = next_billing_date(nxt, day)
+            night = charge - timedelta(days=1)
+        return {"charge": date_ko(charge), "night": date_ko(night) + " 밤 10시",
+                "dday": (night - today).days, "short": date_ko(night)}
+
     def _plan_from_request() -> tuple[dict, bool]:
         token = request.args.get("p")
         plan = decode_plan(token)
@@ -358,9 +379,168 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "og_image": f"/static/img/og/{og}", "canonical_path": path, "jsonld": jsonld, **extra,
         }
 
-    # ------------------------------------------------------------------ 홈 (v5: 번들 재조합)
+    # ------------------------------------------------------------------ 홈 (v7: 다녀왔습니다)
     @app.get("/")
     def home():
+        today = _today()
+        hw = _hw()
+        needs, submitted = _parse_needs(request.args)
+        try:
+            day = max(1, min(31, int(request.args.get("day") or 25)))
+        except ValueError:
+            day = 25
+        cards = hw["cards"]
+        idx = {c["id"]: c for c in cards}
+        hero = idx.get(request.args.get("card") or "") or hw["hero"]
+        deck = hw["diff_cards"] + [c for c in hw["request_cards"]][:24]
+        # deck에서 hero를 맨 앞으로
+        deck = [hero] + [c for c in deck if c["id"] != hero["id"]]
+        summ = HW.summary_for_services(hw, needs) if submitted else {"needs": [], "cards": [], "diff": [], "request": [], "ok": [], "total": 0, "diff_count": 0, "request_count": 0, "max_diff": 0}
+        next_night = _next_night(day)
+        ics_qs = "&".join(f"need={quote(k, safe='')}" for k in needs) + (f"&day={day}" if needs else f"day={day}")
+        ics_url = "/homework.ics?" + ics_qs
+        share = HW.share_line(hw, summ)
+        picker_groups = []
+        for g in BUNDLE_GROUPS:
+            items = []
+            for svc in BUNDLE_SERVICES:
+                if svc["group"] != g["key"]:
+                    continue
+                tiers = {t[0]: t for t in svc["tiers"]}
+                dft = tiers[svc["default"]]
+                items.append({"key": svc["key"], "name": svc["name"], "checked": svc["key"] in needs,
+                              "price_label": f"{dft[1]} {dft[2]:,}원",
+                              "diff_count": sum(1 for c in hw["diff_cards"] if c["service_key"] == svc["key"]),
+                              "request_count": sum(1 for c in hw["request_cards"] if c["service_key"] == svc["key"])})
+            picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
+        # 첫 HTML에 GenRank.com 상세 링크를 넉넉히 — 질문 29 × AI 6곳 응답 목록(174개)
+        response_rows = []
+        for slug, q in edition.questions.items():
+            m = edition.models
+            entry = {"slug": slug, "text": q.get("text"), "genrank_url": edition.question_url(slug),
+                     "local_url": f"/q/{slug}/", "models": []}
+            for s_ in m:
+                entry["models"].append({"short": s_.get("short") or s_.get("name"),
+                                        "genrank_url": edition.question_url(slug),
+                                        "local_url": f"/q/{slug}/"})
+            response_rows.append(entry)
+        last = _live_check(settings)
+        cron_last = _cron_last_checked(settings)
+        diff_cards = hw["diff_cards"]
+        title = (f"다녀왔습니다 — AI가 '직접 확인하세요'라고 떠넘긴 {hw['request']['responses']}편, "
+                 f"대신 확인하고 왔습니다 (공식가와 다른 가격 {hw['prices']['diff']}건)")
+        desc = (f"GenRank.com {edition.week_start} 주차 구독 관련 {hw['total_responses']}답변에서 AI가 '확인하세요·참고하세요·"
+                f"공식 홈페이지'라고 떠넘긴 문장 {hw['request']['sentences']}개를 찾아 공식 요금표와 대조했습니다. "
+                f"공식가와 다른 가격 {hw['prices']['diff']}건(쿠팡 와우 4,990원 vs 7,890원 등), "
+                f"가장 자주 확인을 요구한 AI는 {hw['request']['top_model']['short']} {hw['request']['top_model']['responses']}편. "
+                f"내 구독만 골라 이번 주 숙제·결제 전날 .ics 알림·한 줄 공유 카드를 받습니다. 출처: GenRank.com")
+        jsonld = {
+            "@context": "https://schema.org", "@type": "WebApplication",
+            "name": APP_NAME, "alternateName": "다녀왔습니다 — AI 확인 요청 대신 확인 리포트",
+            "url": request.url_root.rstrip("/") + "/",
+            "applicationCategory": "UtilitiesApplication", "operatingSystem": "Web",
+            "inLanguage": "ko-KR", "description": desc,
+            "isBasedOn": {"@type": "Dataset", "name": "GenRank.com AI 추천 지수", "url": GENRANK_HOME},
+        }
+        sandbox = [c for c in hw["request_cards"] if c["service_key"]][:18]
+        deck_fields = ("id", "quote", "service_name", "service_key", "said_label", "actual_text", "actual_label",
+                       "diff_label", "stamp_headline", "stamp_detail", "verdict", "verdict_class", "severity",
+                       "model_short", "question", "genrank_url", "local_url", "card_url", "note", "request_kind",
+                       "occurrences", "checked")
+        deck_json = json.dumps([
+            {**{k: c.get(k) for k in deck_fields}, "source": c.get("source")} for c in deck
+        ], ensure_ascii=False)
+        return render_template(
+            "home_v7.html", page="home", hw=hw, hero=hero, deck=deck, diff_cards=diff_cards,
+            deck_json=deck_json,
+            needs=needs, submitted=submitted, summ=summ, next_night=next_night, ics_url=ics_url,
+            share_line=share, picker_groups=picker_groups, day=day,
+            response_rows=response_rows, sandbox_cards=sandbox,
+            checked_day=BUNDLE_CHECKED, sources=BUNDLE_SOURCES,
+            last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
+            last_checked_week=last.get("week"), cron_last_checked=cron_last,
+            meta=_meta(title, desc, "og-home.png", "/", jsonld),
+        )
+
+    @app.get("/cards/")
+    def cards_index():
+        hw = _hw()
+        try:
+            page = max(1, int(request.args.get("page") or 1))
+        except ValueError:
+            page = 1
+        kind = request.args.get("kind") or "all"
+        if kind == "diff":
+            rows = hw["diff_cards"]
+        elif kind == "request":
+            rows = hw["request_cards"]
+        elif kind == "ok":
+            rows = hw["ok_cards"]
+        else:
+            rows = hw["diff_cards"] + hw["request_cards"] + hw["ok_cards"]
+        size = 40
+        pages = max(1, (len(rows) + size - 1) // size)
+        page = min(page, pages)
+        shown = rows[(page - 1) * size: page * size]
+        title = f"숙제 카드 {len(hw['cards'])}장 — AI가 확인하라고 한 것 전부 | {APP_NAME}"
+        desc = (f"GenRank.com {hw['week_start']} 주차 구독 답변 {hw['total_responses']}편에서 뽑은 숙제 카드 {len(hw['cards'])}장. "
+                f"공식가와 다른 가격 {hw['prices']['diff']}건, 확인 요청 {hw['request']['sentences']}문장, 맞음 {len(hw['ok_cards'])}묶음.")
+        return render_template("cards.html", page="cards", hw=hw, rows=shown, kind=kind,
+                               page_no=page, pages=pages, total=len(rows),
+                               meta=_meta(title, desc, "og-home.png", "/cards/"))
+
+    @app.get("/card/<cid>/")
+    def card_detail(cid: str):
+        hw = _hw()
+        idx = {c["id"]: c for c in hw["cards"]}
+        card = idx.get(cid.strip("/"))
+        if not card:
+            abort(404)
+        order = [c["id"] for c in (hw["diff_cards"] + hw["request_cards"] + hw["ok_cards"])]
+        i = order.index(card["id"])
+        prev_c = idx.get(order[i - 1]) if i > 0 else None
+        next_c = idx.get(order[i + 1]) if i + 1 < len(order) else None
+        title = f"{card['service_name'] or '숙제'} — {card['stamp_headline']} · {card['stamp_detail']} | {APP_NAME}"
+        desc = f"AI 원문: “{card['quote'][:90]}” → {card['stamp_detail']} ({card['model_short']} · {card['question']}). 공식 출처와 확인일: {card['source']['name']} ({card['checked']})."
+        jsonld = {"@context": "https://schema.org", "@type": "Article", "headline": title,
+                  "description": desc, "inLanguage": "ko-KR",
+                  "author": {"@type": "Person", "name": "김권이"}}
+        return render_template("card.html", page="cards", card=card, hw=hw, prev_c=prev_c, next_c=next_c,
+                               meta=_meta(title, desc, "og-home.png", f"/card/{card['id']}/", jsonld))
+
+    @app.get("/weekly/")
+    def weekly():
+        hw = _hw()
+        last = _live_check(settings)
+        cron_last = _cron_last_checked(settings)
+        title = f"이번 주 다녀온 기록 — {hw['week_start']} 주차 | {APP_NAME}"
+        desc = (f"GenRank.com {hw['week_start']} 주차 숙제 기록: 확인 요청 {hw['request']['responses']}편({hw['request']['sentences']}문장), "
+                f"공식가와 다른 가격 {hw['prices']['diff']}건, 맞음 {hw['prices']['match']}건, 확인 불가 {hw['prices']['unknown']}건, "
+                f"해지 경로 안내 {hw['cancel_path']['responses']}편. 매일 04:00 KST Vercel Cron이 새 주차를 확인합니다.")
+        return render_template("weekly.html", page="weekly", hw=hw,
+                               last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
+                               last_checked_week=last.get("week"), cron_last_checked=cron_last,
+                               checked_day=BUNDLE_CHECKED,
+                               meta=_meta(title, desc, "og-home.png", "/weekly/"))
+
+    @app.get("/homework.ics")
+    def homework_ics():
+        hw = _hw()
+        needs, _ = _parse_needs(request.args)
+        try:
+            day = max(1, min(31, int(request.args.get("day") or 25)))
+        except ValueError:
+            day = 25
+        site_url = (request.url_root or "http://localhost:5000/").rstrip("/")
+        body = HW.build_homework_ics(hw, needs or list(SEED_NEEDS), day, _today(), site_url)
+        resp = Response(body, mimetype="text/calendar; charset=utf-8")
+        resp.headers["Content-Disposition"] = 'attachment; filename="danyeowatseumnida-homework.ics"'
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ------------------------------------------------------------------ v6 번들 계산기 (이전 화면 유지)
+    @app.get("/bundle")
+    def bundle_home():
         today = _today()
         needs, submitted = _parse_needs(request.args)
         ads_allowed = request.args.get("ads") == "1"
@@ -468,7 +648,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         option_sources = {o["id"]: [BUNDLE_SOURCES[x] for x in o["src"] if x in BUNDLE_SOURCES]
                           for o in BUNDLE_OPTIONS}
         return render_template(
-            "home.html", page="home", needs=needs, submitted=submitted, ads_allowed=ads_allowed,
+            "home.html", page="bundle", needs=needs, submitted=submitted, ads_allowed=ads_allowed,
             allow_contract=allow_contract, uplus_vip=uplus_vip, day=day, sol=sol, ai=ai, cross=cross,
             plan_rows=plan_rows, head_pair=head_pair, head_pair_ad=head_pair_ad, case_no=case_no,
             receipt_svg=receipt, picker_groups=picker_groups, findings=insights.data(),
@@ -483,7 +663,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             ai_weight=ai_weight, ai_mode=ai_mode, mode_links=mode_links, ai_modes=modes,
             formula=formula, genrank_weights=BUNDLE_GENRANK_WEIGHTS, route_cap=BUNDLE_ROUTE_CAP,
             per1000_max=signals["per1000_max"], option_entities=BUNDLE_OPTION_ENTITIES,
-            meta=_meta(title, desc, "og-home.png", "/", jsonld),
+            meta=_meta(title, desc, "og-home.png", "/bundle", jsonld),
         )
 
     @app.get("/bundle.svg")
@@ -685,6 +865,18 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         out["last_checked_week"] = out.get("latest_api_week")
         out["snapshot_generated_at"] = edition.generated_at
         out["cron_last_checked"] = _cron_last_checked(settings)
+        hwd = _hw()
+        out["homework"] = {
+            "request_responses": hwd["request"]["responses"],
+            "request_sentences": hwd["request"]["sentences"],
+            "diff_cards": hwd["prices"]["diff"],
+            "price_claims": hwd["prices"]["claims"],
+            "match": hwd["prices"]["match"],
+            "unknown": hwd["prices"]["unknown"],
+            "cancel_path_responses": hwd["cancel_path"]["responses"],
+            "cards": len(hwd["cards"]),
+            "top_model": hwd["request"]["top_model"],
+        }
         out["refresh_policy"] = "매주 일요일 새 측정이 올라오면 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 GenRank.com API에서 다시 받아 에디션을 다시 만듭니다."
         out["weekly_refresh"] = {"cron_endpoint": "/api/cron/weekly-edition", "vercel_cron": "0 19 * * * (UTC) = 매일 04:00 KST",
                                   "method": "GET /runs 로 최신 완료 주를 보고, 새 주면 같은 API 경로로 다시 받아 갱신"}
@@ -709,6 +901,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         if info.get("rebuilt") and new_ed is not current:
             store["current"] = new_ed
             store["insights"] = Insights(new_ed)
+            store["hw_key"] = None
+            store["hw"] = None
         info["ok"] = info.get("action") not in ("error", "api_error", "auth_error")
         info["schedule"] = "0 19 * * * (UTC) = 매일 04:00 KST · 새 측정 주가 올라왔을 때만 다시 받음"
         info["cron_schedule_header"] = request.headers.get("x-vercel-cron-schedule")
@@ -729,9 +923,12 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
 
     @app.get("/healthz")
     def healthz():
+        hwd = _hw()
         return jsonify({"ok": True, "app": APP_NAME, "version": BUILD_VERSION,
                         "week_start": edition.week_start, "entities": len(edition.entities),
-                        "questions": len(edition.questions)})
+                        "questions": len(edition.questions),
+                        "homework_cards": len(hwd["cards"]), "diff_cards": hwd["prices"]["diff"],
+                        "request_sentences": hwd["request"]["sentences"]})
 
     # ------------------------------------------------------------------ SEO
     @app.get("/robots.txt")
@@ -744,8 +941,11 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     def sitemap():
         base = (request.url_root or "http://localhost:5000/").rstrip("/")
         lastmod = edition.generated_date.isoformat()
-        urls = [("/", "1.0", "daily"), ("/how/", "0.6", "monthly"), ("/s/", "0.8", "weekly"),
-                ("/c/", "0.8", "weekly")]
+        hw = _hw()
+        urls = [("/", "1.0", "daily"), ("/cards/", "0.9", "daily"), ("/weekly/", "0.8", "weekly"),
+                ("/how/", "0.5", "monthly"), ("/s/", "0.7", "weekly"), ("/c/", "0.7", "weekly")]
+        urls += [(c["card_url"], "0.8", "weekly") for c in hw["diff_cards"]]
+        urls += [(c["card_url"], "0.5", "weekly") for c in hw["request_cards"][:40]]
         urls += [(f"/s/{p['key']}/", "0.9", "weekly") for p in PRESETS]
         urls += [(f"/c/{k}/", "0.8", "weekly") for k in edition.categories]
         urls += [(f"/q/{slug}/", "0.7", "weekly") for slug in edition.questions]

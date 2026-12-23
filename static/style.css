@@ -844,3 +844,158 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   .formula { font-size: 11.5px; line-height: 1.6; }
   .formula-line .fx { min-width: 100%; display: block; }
 }
+
+/* ==========================================================================
+   v7 「다녀왔습니다」 — 엽서·영수증 괘선, 빨간 도장, 다녀온 날짜
+   그라데이션·이모지·색 띠 카드·유리 상자 없이 괘선과 활자로만 구분한다.
+   ========================================================================== */
+.v7-hero { max-width: var(--maxw); margin: 0 auto; padding: 16px 16px 18px; }
+.v7-hero .kicker { margin: 0 0 6px; }
+.v7-h1 { font-size: clamp(28px, 7.2vw, 54px); line-height: 1.16; margin: 0 0 10px; letter-spacing: -.025em; }
+.v7-h1 .hl { border-bottom: 4px solid var(--accent); padding-bottom: 0; }
+
+.v7-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8px 0 14px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.v7-stats > div { padding: 7px 8px 7px 0; border-right: 1px solid var(--rule); min-width: 0; }
+.v7-stats > div + div { padding-left: 8px; }
+.v7-stats > div:last-child { border-right: 0; }
+.v7-stats dt { font-size: 11px; font-weight: 700; color: var(--ink-2); margin: 0 0 1px; letter-spacing: .01em; }
+.v7-stats dd { margin: 0; font-family: "Noto Serif KR", serif; font-size: 26px; font-weight: 700; line-height: 1.15; }
+.v7-stats dd .unit { font-family: "Pretendard", sans-serif; font-size: 11.5px; font-weight: 700; margin-left: 2px; }
+.v7-stats dd.sub { font-family: "Pretendard", sans-serif; font-size: 10.5px; font-weight: 500; color: var(--ink-2); line-height: 1.35; margin-top: 2px; }
+.v7-stats-wide { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 4px; }
+.v7-stats-wide dd { font-size: 30px; }
+
+.v7-card { position: relative; max-width: 780px; margin: 0 auto; padding: 12px 13px 10px; background: var(--paper-tint); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--rule); }
+.v7-card::before { content: ""; position: absolute; left: 8px; right: 8px; top: -6px; height: 5px; border-left: 1px dashed var(--rule); border-right: 1px dashed var(--rule); }
+.v7-card-solo { margin-top: 20px; max-width: 780px; }
+.v7-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.v7-card-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12px; min-width: 0; }
+.v7-tag { font-size: 11px; font-weight: 800; letter-spacing: .04em; border: 1px solid var(--ink); padding: 0 5px; }
+.v7-model { font-weight: 700; }
+.v7-q { color: var(--ink-2); }
+.v7-dateno { font-size: 11px; color: var(--ink-2); font-family: "Noto Serif KR", serif; white-space: nowrap; }
+.v7-quote-wrap { padding: 8px 0 4px; }
+.v7-quote-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--ink-2); margin: 0 0 3px; }
+.v7-quote { margin: 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--ink); font-family: "Noto Serif KR", serif; font-size: 19px; line-height: 1.48; letter-spacing: -.01em; }
+.v7-verdict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; border-top: 1px dashed var(--rule); margin-top: 6px; padding-top: 9px; }
+.v7-said { margin: 0; font-size: 13.5px; color: var(--ink); flex: 1 1 190px; }
+.v7-said strong { font-weight: 800; }
+.v7-stamp { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 132px; padding: 4px 10px 5px; border: 3px double var(--accent); color: var(--accent); transform: rotate(-3deg); font-family: "Noto Serif KR", serif; background: transparent; text-align: center; }
+.v7-stamp-head { font-size: 21px; font-weight: 700; letter-spacing: .14em; line-height: 1.1; }
+.v7-stamp-detail { font-family: "Pretendard", sans-serif; font-size: 12px; font-weight: 800; line-height: 1.2; }
+.v7-stamp-ok { color: var(--keep); border-color: var(--keep); }
+.v7-stamp-req { color: var(--swap); border-color: var(--swap); }
+
+.v7-note { margin: 7px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.v7-src { margin: 7px 0 0; padding-top: 6px; border-top: 1px solid var(--rule); display: grid; gap: 1px; font-size: 12px; line-height: 1.5; }
+.v7-src > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; }
+.v7-src dt { font-weight: 700; color: var(--ink-2); }
+.v7-src dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.v7-src a { font-weight: 700; }
+
+.v7-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.v7-actions .btn { flex: 1 1 auto; }
+.v7-save-status { font-size: 12px; color: var(--keep); font-weight: 700; min-height: 1.2em; margin: 5px 0 0; }
+.v7-deck-foot { font-size: 12.5px; color: var(--ink-2); margin: 10px 0 0; line-height: 1.7; }
+.v7-live { display: block; font-size: 11px; color: var(--ink-3); }
+
+.v7-page-head { max-width: var(--maxw); margin: 0 auto; padding: 18px 20px 14px; }
+.v7-page-head h1 { font-size: clamp(24px, 3.6vw, 38px); line-height: 1.2; margin: 0 0 8px; }
+.v7-page-head h1 strong { font-family: "Pretendard", sans-serif; font-weight: 800; border-bottom: 3px solid var(--accent); }
+.v7-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.v7-filters a { font-size: 12.5px; font-weight: 700; text-decoration: none; border: 1px solid var(--ink); padding: 7px 11px; min-height: 36px; display: inline-flex; align-items: center; }
+.v7-filters a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+
+.v7-grid { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.v7-grid-wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.v7-mini { display: flex; flex-direction: column; border-top: 2px solid var(--ink); padding: 7px 0 0; min-width: 0; }
+.v7-mini-diff { border-top-color: var(--accent); }
+.v7-mini-link { display: flex; flex-direction: column; gap: 4px; text-decoration: none; flex: 1; min-width: 0; }
+.v7-mini-top { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; }
+.v7-mini-model { font-size: 11px; color: var(--ink-2); font-weight: 600; }
+.v7-mini-quote { font-family: "Noto Serif KR", serif; font-size: 13.5px; line-height: 1.45; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v7-mini-verdict { font-size: 12px; color: var(--ink-2); }
+.v7-mini-verdict b { color: var(--accent); }
+.v7-mini-stamp { align-self: flex-start; font-size: 11px; font-weight: 800; border: 1.5px solid var(--accent); color: var(--accent); padding: 1px 4px; transform: rotate(-1.5deg); display: inline-block; }
+.v7-mini-stamp em { font-style: normal; font-weight: 600; }
+.v7-stamp-ok.v7-mini-stamp { border-color: var(--keep); color: var(--keep); }
+.v7-stamp-req.v7-mini-stamp { border-color: var(--swap); color: var(--swap); }
+.v7-mini-src { display: block; font-size: 10.5px; color: var(--ink-2); margin-top: 5px; line-height: 1.5; overflow-wrap: anywhere; }
+
+.v7-req-cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.v7-req-card { border-top: 1px solid var(--rule); padding: 8px 0; min-width: 0; }
+.v7-req-card-q { display: block; font-family: "Noto Serif KR", serif; font-size: 14.5px; line-height: 1.45; text-decoration: none; }
+.v7-req-card-meta { display: block; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; }
+
+.v7-req-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.v7-req-list li { margin-bottom: 4px; }
+.v7-req-meta { color: var(--ink-2); font-size: 11.5px; }
+.v7-summary { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); margin-top: 12px; padding: 10px 0 8px; }
+.v7-summary-big { font-family: "Noto Serif KR", serif; font-size: 18px; line-height: 1.4; margin: 0 0 6px; }
+.v7-mini-list { margin: 6px 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.v7-mini-stamp.v7-stamp-diff { border-color: var(--accent); color: var(--accent); }
+.v7-form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 12px; }
+.v7-day { font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+.v7-day select { min-height: 40px; padding: 4px 8px; font: inherit; border: 1px solid var(--ink); background: var(--paper-tint); }
+.v7-share { margin-top: 12px; border: 1px dashed var(--ink); padding: 8px 10px; }
+.v7-share-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ink-2); margin: 0 0 3px; }
+.v7-share-line { font-family: "Noto Serif KR", serif; font-size: 15px; line-height: 1.5; margin: 0 0 6px; }
+
+.v7-responses summary { cursor: pointer; font-weight: 700; font-size: 13.5px; padding: 8px 0; }
+.v7-resp-list { margin: 4px 0 0; padding-left: 20px; font-size: 12.5px; line-height: 1.6; }
+.v7-resp-list li { border-top: 1px solid var(--rule); padding: 5px 0; }
+.v7-resp-models { display: block; font-size: 10.5px; color: var(--ink-2); }
+.v7-resp-list .ext { font-size: 10.5px; color: var(--ink-2); margin-left: 4px; }
+
+.v7-state-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.v7-state-list li { margin-bottom: 5px; }
+.v7-pager { display: flex; justify-content: center; gap: 16px; font-size: 13px; margin: 18px 0 0; }
+.v7-log { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; line-height: 1.7; }
+.v7-log li { border-top: 1px solid var(--rule); padding: 4px 0; }
+.accent { color: var(--accent); }
+
+.v7-detail-line { margin: 5px 0 0; font-size: 12px; font-weight: 700; }
+
+@media (max-width: 760px) {
+  /* 첫 화면(390×844)에 제목·숫자 3개·판정 카드·버튼이 스크롤 없이 들어오도록 머리말을 압축 */
+  .masthead { padding: 7px 12px 0; }
+  .masthead-top { padding-bottom: 5px; gap: 2px 10px; flex-wrap: nowrap; align-items: baseline; }
+  .wordmark { flex: none; white-space: nowrap; }
+  .wordmark-title { font-size: 19px; white-space: nowrap; }
+  .wordmark-sub { display: none; }
+  .site-nav { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; gap: 8px; font-size: 11px; padding-bottom: 1px; }
+  .dateline { padding: 3px 0; font-size: 10px; gap: 0 10px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+  .v7-hero { padding: 6px 12px 12px; }
+  .v7-hero .kicker { font-size: 10.5px; margin: 0 0 3px; }
+  .v7-h1 { font-size: 24px; line-height: 1.15; margin: 0 0 5px; }
+  .v7-stats { margin: 4px 0 8px; }
+  .v7-stats > div { padding: 4px 6px 4px 0; }
+  .v7-stats > div + div { padding-left: 6px; }
+  .v7-stats dt { font-size: 9.5px; }
+  .v7-stats dd { font-size: 20px; }
+  .v7-stats dd .unit { font-size: 10px; }
+  .v7-stats dd.sub { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .v7-stats-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v7-stats-wide dd.sub { white-space: normal; }
+  .v7-card { padding: 8px 10px 8px; box-shadow: 3px 3px 0 var(--rule); }
+  .v7-quote-wrap { padding: 5px 0 2px; }
+  .v7-quote-label { font-size: 9.5px; margin: 0 0 2px; }
+  .v7-quote { font-size: 16.5px; line-height: 1.4; padding-left: 8px; }
+  .v7-verdict { padding-top: 6px; margin-top: 4px; gap: 5px 8px; }
+  .v7-said { font-size: 12px; flex: 1 1 150px; }
+  .v7-stamp { min-width: 112px; padding: 2px 7px 3px; border-width: 2.5px double var(--accent); }
+  .v7-stamp-head { font-size: 17px; }
+  .v7-stamp-detail { font-size: 10.5px; }
+  .v7-note { font-size: 11px; margin-top: 4px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .v7-src { font-size: 10.5px; margin-top: 4px; padding-top: 4px; gap: 0; }
+  .v7-src > div { grid-template-columns: 62px minmax(0, 1fr); line-height: 1.45; }
+  .v7-actions { margin-top: 7px; gap: 6px; flex-wrap: nowrap; }
+  .v7-actions .btn { flex: 1 1 0; font-size: 14px; padding: 8px 8px; }
+  .v7-save-status { min-height: 0; margin-top: 2px; font-size: 11px; }
+  .v7-detail-line { margin: 2px 0 0; font-size: 11px; }
+  .v7-deck-foot { margin-top: 6px; font-size: 11.5px; line-height: 1.6; }
+  .v7-grid, .v7-grid-wide, .v7-req-cards { grid-template-columns: 1fr; }
+  .v7-page-head { padding: 14px 12px 10px; }
+  .shot-strip { grid-template-columns: 1fr; }
+  .shot-strip .shot-desktop img { max-width: 100%; }
+}

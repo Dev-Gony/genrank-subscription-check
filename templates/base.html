@@ -42,14 +42,15 @@
       <span class="wordmark-sub">{{ app_tagline }}</span>
     </a>
     <nav class="site-nav" aria-label="주요 메뉴">
-      <a href="/" {% if page == 'home' %}aria-current="page"{% endif %}>오늘 밤 번들</a>
+      <a href="/" {% if page == 'home' %}aria-current="page"{% endif %}>오늘의 숙제</a>
+      <a href="/cards/" {% if page == 'cards' %}aria-current="page"{% endif %}>숙제 카드</a>
+      <a href="/weekly/" {% if page == 'weekly' %}aria-current="page"{% endif %}>주간 기록</a>
       <a href="/s/" {% if page == 'subs' %}aria-current="page"{% endif %}>구독 16</a>
-      <a href="/c/" {% if page == 'cats' %}aria-current="page"{% endif %}>카테고리</a>
       <a href="/how/" {% if page == 'how' %}aria-current="page"{% endif %}>방법·출처</a>
     </nav>
   </div>
   <div class="dateline">
-    <span>오늘 {{ today_ko }} 밤</span>
+    <span>오늘 {{ today_ko }}</span>
     <span>측정 주 {{ week_start }} ({{ week_label }})</span>
     <span>GenRank.com 방법론 v{{ methodology_version }}</span>
     <a href="{{ genrank_home }}" target="_blank" rel="noopener">출처: GenRank.com</a>
@@ -66,6 +67,7 @@
     <a href="{{ genrank_methodology }}" target="_blank" rel="noopener">측정 방법론</a>
     <a href="{{ genrank_api_docs }}" target="_blank" rel="noopener">API 문서</a>
     <a href="/how/">이 도구의 방법·출처</a>
+    <a href="/bundle">번들 계산기 (v6)</a>
     <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 (YouTube)</a>
   </p>
   <p class="footer-fine">만든 사람 김권이 (참가 번호 0252) · GenRank.com 공모전 2027 개발 트랙 출품작 · 스냅샷 {{ edition.generated_at[:16].replace('T', ' ') }} KST</p>

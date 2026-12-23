@@ -131,7 +131,7 @@ def test_plan_normalizes_junk(edition: Edition):
 
 # ---------------------------------------------------------------- 페이지
 def test_home_ssr_content(client):
-    r = client.get("/")
+    r = client.get("/bundle")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
     for needle in ["결제 전날 밤 · 1인가구 구독 번들 재조합", "이 서비스가 아니면 알 수 없던 사실",
@@ -164,26 +164,26 @@ def test_home_ssr_content(client):
 
 
 def test_home_personalizes_by_needs(client):
-    r = client.get("/?go=1&need=netflix&need=youtube-premium")
+    r = client.get("/bundle?go=1&need=netflix&need=youtube-premium")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
     assert "유독 더블 스트리밍 연간권 · 넷플릭스 스탠다드" in html
     assert "24,400원" in html and "28,400원" in html
     # 광고형 허용 시 18,800원 (유독Pick 13,900 + 네이버 멤버십 4,900)
-    r2 = client.get("/?go=1&need=netflix&need=youtube-premium&ads=1")
+    r2 = client.get("/bundle?go=1&need=netflix&need=youtube-premium&ads=1")
     html2 = r2.get_data(as_text=True)
     assert "유독Pick 유튜브 프리미엄" in html2 and "네이버 멤버십 + 넷플릭스 광고형 스탠다드" in html2
     assert "18,800원" in html2
     # 12개월 약정 제외 시 유독 더블 스트리밍이 빠진다
-    r3 = client.get("/?go=1&need=netflix&need=youtube-premium&nocon=1")
+    r3 = client.get("/bundle?go=1&need=netflix&need=youtube-premium&nocon=1")
     assert "LG U+ 유독 더블 스트리밍 연간권" not in r3.get_data(as_text=True).split('id="result"')[1].split("</section>")[0]
     # 아무것도 고르지 않고 제출하면 빈 결과 안내
-    r4 = client.get("/?go=1")
+    r4 = client.get("/bundle?go=1")
     assert "고른 구독이 없습니다" in r4.get_data(as_text=True)
 
 
 def test_xss_name_is_escaped(client):
-    html = client.get("/?go=1&need=%3Cscript%3Ealert(1)%3C/script%3E").get_data(as_text=True)
+    html = client.get("/bundle?go=1&need=%3Cscript%3Ealert(1)%3C/script%3E").get_data(as_text=True)
     assert "<script>alert(1)</script>" not in html
     assert "alert(1)" not in html
 
@@ -272,7 +272,8 @@ def test_meta_title_differs_per_page(client):
 
 def test_sitemap_and_robots(client, edition: Edition):
     xml = client.get("/sitemap.xml").get_data(as_text=True)
-    assert xml.count("<url>") == 2 + 2 + len(PRESETS) + len(edition.categories) + len(edition.questions)
+    assert xml.count("<url>") >= 2 + 2 + len(PRESETS) + len(edition.categories) + len(edition.questions)
+    assert "/cards/" in xml and "/card/" in xml and "/weekly/" in xml
     assert "/s/netflix/" in xml and "/c/software-entertainment-videostreaming/" in xml and "/q/video-streaming-apps-ko/" in xml
     robots = client.get("/robots.txt").get_data(as_text=True)
     assert "Allow: /" in robots and "Sitemap:" in robots
@@ -358,7 +359,7 @@ def test_insights_from_real_data(edition: Edition):
 
 
 def test_home_first_html_has_genrank_deep_links(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/bundle").get_data(as_text=True)
     cat_links = set(re.findall(r'href="(https://www\.genrank\.com/ko-kr/c/[^"]+)"', html))
     ent_links = set(re.findall(r'href="(https://www\.genrank\.com/ko-kr/e/[^"]+)"', html))
     q_links = set(re.findall(r'href="(https://www\.genrank\.com/ko-kr/q/[^"]+)"', html))
@@ -374,7 +375,7 @@ def test_home_first_html_has_genrank_deep_links(client):
 
 
 def test_home_first_html_has_appendix_insights(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/bundle").get_data(as_text=True)
     for needle in ["부록 — GenRank.com 교차 증거", "Exhibit A", "Exhibit B", "Exhibit C", "Exhibit D", "질문을 바꾸면 1위가 바뀐다",
                    "7</span><span class=\"big-sep\">/</span><span class=\"big-sub\">29",
                    "193배", "가장 비싼 구독이 가장 조용하다", "1,000원당 8.52%p", "1,000원당 0.04%p",
@@ -387,7 +388,7 @@ def test_home_first_html_has_appendix_insights(client):
 
 
 def test_home_inline_css_and_screenshots(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/bundle").get_data(as_text=True)
     assert '<style id="app-css"' in html
     assert "--paper: #F3EEE4" in html and "--accent: #BD3418" in html
     assert "/static/img/shots/home-mobile-top.png" in html
@@ -439,7 +440,7 @@ def test_verdict_case_no_changes_with_stamp():
 
 
 def test_receipt_svg_and_bundle_routes(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/bundle").get_data(as_text=True)
     assert re.search(r'제 <strong id="verdict-no">\d{4}-\d{4}-[0-9A-F]{4}</strong> 호', html)
     assert html.count('aria-label="구독 번들 재조합 영수증"') == 1
     assert "번들 재조합 월 합계" in html
@@ -455,7 +456,7 @@ def test_receipt_svg_and_bundle_routes(client):
     assert "BEGIN:VCALENDAR" in ics and "유튜브 프리미엄" in ics and "결제 전날 밤" in ics
     # 다른 need 조합이면 다른 사건번호
     m1 = re.search(r'id="verdict-no">([^<]+)<', html).group(1)
-    html2 = client.get("/?go=1&need=tving&need=wavve").get_data(as_text=True)
+    html2 = client.get("/bundle?go=1&need=tving&need=wavve").get_data(as_text=True)
     m2 = re.search(r'id="verdict-no">([^<]+)<', html2).group(1)
     assert m1 != m2
 
@@ -546,7 +547,7 @@ def test_cancel_order_and_demo_states(client):
     assert any(r["kind"] == "cancel" and r["need"] == "netflix" for r in rows)
     # 데모 3종
     for mode in ("error", "empty", "loading"):
-        r = client.get(f"/?demo={mode}")
+        r = client.get(f"/bundle?demo={mode}")
         assert r.status_code == 200 and f"데모 <code>?demo={mode}</code>" in r.get_data(as_text=True)
 
 
@@ -617,8 +618,8 @@ def test_solver_objective_uses_genrank_api_numbers(edition):
 
 def test_home_weighted_mode_changes_optimal_bundle(client):
     seed_q = "go=1&need=netflix&need=youtube-premium&need=melon&need=coupang-wow&need=chatgpt-plus"
-    html0 = client.get("/?" + seed_q + "&ai=0").get_data(as_text=True)
-    html5 = client.get("/?" + seed_q + "&ai=50").get_data(as_text=True)
+    html0 = client.get("/bundle?" + seed_q + "&ai=0").get_data(as_text=True)
+    html5 = client.get("/bundle?" + seed_q + "&ai=50").get_data(as_text=True)
     assert "LG U+ 유독 더블 스트리밍 연간권 · 넷플릭스 스탠다드" in html0
     assert "절약 우선 (w=0%)" in html0
     assert "네이버 멤버십 + 넷플릭스 스탠다드 업그레이드" in html5
@@ -630,12 +631,12 @@ def test_home_weighted_mode_changes_optimal_bundle(client):
     assert "0답변 → m=0.00" in html5  # ChatGPT Plus / 유독 경로
     assert "mode-link" in html5 and "ai=100" in html5 and "ai=50" in html5
     # 잘못된 ai 값도 안전하게 처리
-    assert client.get("/?" + seed_q + "&ai=999").status_code == 200
-    assert client.get("/?" + seed_q + "&ai=abc").status_code == 200
+    assert client.get("/bundle?" + seed_q + "&ai=999").status_code == 200
+    assert client.get("/bundle?" + seed_q + "&ai=abc").status_code == 200
 
 
 def test_home_resume_cta_and_badge(client):
-    html = client.get("/?go=1&need=netflix&need=youtube-premium&day=25").get_data(as_text=True)
+    html = client.get("/bundle?go=1&need=netflix&need=youtube-premium&day=25").get_data(as_text=True)
     resume = html.split('id="resume-bar"')[1].split('id="result-title"')[0]
     assert "save-and-return" in resume and "ics-top-link" in resume and "saved-badge" in resume
     assert "내 구독 저장하고" in resume and "12월 24일" in resume and "밤 10시" in resume
@@ -645,7 +646,7 @@ def test_home_resume_cta_and_badge(client):
     hero = html.split('id="next-return"')[1].split('id="bundle-form"')[0]
     assert "save-plan" in hero and "내 구독 저장하고" in hero
     # ics에 ai 가중치도 전달된다
-    html5 = client.get("/?go=1&need=netflix&need=youtube-premium&ai=50").get_data(as_text=True)
+    html5 = client.get("/bundle?go=1&need=netflix&need=youtube-premium&ai=50").get_data(as_text=True)
     assert "ai=50" in html5.split('id="ics-link"')[1].split(">")[0]
 
 

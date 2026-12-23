@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="v7-page-head">
+  <p class="kicker">숙제 카드 · GenRank.com {{ hw.week_start }} 주차 ({{ hw.week_label }})</p>
+  <h1>AI가 남긴 숙제 <strong>{{ hw.cards|length }}장</strong> — 도장 찍어 두었습니다</h1>
+  <p class="lede">GenRank.com {{ hw.week_start }} 주차 구독 답변 {{ hw.total_responses }}편에서 확인 요청 문장 {{ hw.request.sentences }}개와 가격 언급 {{ hw.prices.claims }}건을 뽑아 공식 요금표({{ checked_day }} 확인)와 대조했습니다. 공식가와 다른 가격 <strong>{{ hw.prices.diff }}건</strong>, 맞음 {{ hw.prices.match }}건, 확인 불가 {{ hw.prices.unknown }}건.</p>
+  <nav class="v7-filters" aria-label="카드 종류">
+    <a href="/cards/" {% if kind == 'all' %}aria-current="page"{% endif %}>전체 {{ hw.cards|length }}</a>
+    <a href="/cards/?kind=diff" {% if kind == 'diff' %}aria-current="page"{% endif %}>다름 {{ hw.prices.diff }}</a>
+    <a href="/cards/?kind=request" {% if kind == 'request' %}aria-current="page"{% endif %}>확인 요청 {{ hw.request.sentences }}</a>
+    <a href="/cards/?kind=ok" {% if kind == 'ok' %}aria-current="page"{% endif %}>맞음 {{ hw.ok_cards|length }}묶음</a>
+  </nav>
+</header>
+
+{% if rows %}
+<ul class="v7-grid v7-grid-wide">
+  {% for c in rows %}
+  <li class="v7-mini v7-mini-{{ c.verdict_class }}">
+    <a class="v7-mini-link" href="{{ c.card_url }}">
+      <span class="v7-mini-top"><strong>{{ c.service_name or '공식 안내' }}</strong> <span class="v7-mini-model">{{ c.model_short }}{% if c.request_kind %} · ‘{{ c.request_kind }}’{% endif %}</span></span>
+      <span class="v7-mini-quote">“{{ c.quote }}”</span>
+      {% if c.kind == 'diff' %}<span class="v7-mini-verdict">AI {{ c.said_label }} → 공식 {{ c.actual_text }} <b>{{ c.diff_label }}</b></span>{% endif %}
+      <span class="v7-mini-stamp v7-stamp-{{ c.verdict_class }}">{{ c.stamp_headline }} · {{ c.stamp_detail }}{% if c.severity == 'boundary' %} <em>(경계)</em>{% endif %}</span>
+    </a>
+    <span class="v7-mini-src"><a href="{{ c.source.url }}" target="_blank" rel="noopener">{{ c.source.name }} ↗</a> · {{ c.checked }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a></span>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if pages > 1 %}
+<nav class="v7-pager" aria-label="페이지">
+  {% if page_no > 1 %}<a href="/cards/?kind={{ kind }}&page={{ page_no - 1 }}">← 이전 {{ page_no - 1 }}</a>{% endif %}
+  <span>{{ page_no }} / {{ pages }} ({{ total }}장)</span>
+  {% if page_no < pages %}<a href="/cards/?kind={{ kind }}&page={{ page_no + 1 }}">다음 {{ page_no + 1 }} →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="empty-state" role="status" id="cards-empty">
+  <p class="empty-title">이 종류의 숙제 카드가 아직 없습니다</p>
+  <p class="empty-body">GenRank.com 새 측정 주가 올라오면 카드가 채워집니다. <a href="/cards/">전체 카드 보기 →</a></p>
+</div>
+{% endif %}
+{% endblock %}

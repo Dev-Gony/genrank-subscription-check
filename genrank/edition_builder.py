@@ -8,7 +8,7 @@
   /categories/{key}/matrix?limit=50&pin=...      (50위 밖 구독도 pin으로 포함)
   /categories/{key}/questions?limit=50
   /categories/{key}/citations?limit=10&urls=0
-  /questions/{slug}/results                      (활성 질문 전부)
+  /questions/{slug}/results                      (활성 질문 전부 · 응답 원문 response_text 포함 — v7 「다녀왔습니다」가 '확인하세요' 문장과 가격 숫자를 원문에서 직접 추출)
 """
 from __future__ import annotations
 
@@ -261,6 +261,7 @@ def build_edition(api_key: str | None = None, raw_dir: Path | None = None, force
                 "citations": [{"url": c.get("url"), "domain": c.get("domain"), "title": c.get("title"),
                                "type": c.get("type")} for c in (r.get("citations") or [])[:8]],
                 "excerpt": clean_excerpt(r.get("response_text")),
+                "response_text": r.get("response_text") or "",
             })
         cells = (qr.get("cells_4w") or {}).get("cells") or []
         preset_cells: dict[str, list] = {}
