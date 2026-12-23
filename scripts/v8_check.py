@@ -233,6 +233,20 @@ def main() -> None:
             report["share_status"] = status
             # 결과 화면에서 주소 파라미터가 성적·시드를 담았는지
             report["checks"]["url_has_score"] = "s=4" in res["url"] and "k=abc123" in res["url"]
+            # 내가 쓰는 서비스 선택 → 합계·.ics 링크·주소 mine= 변경
+            page.locator('#v8-mine input[value="넷플릭스"]').check()
+            page.locator('#v8-mine input[value="티빙"]').check()
+            page.wait_for_timeout(250)
+            mine = page.evaluate("() => ({sum: document.getElementById('v8-mine-sum').textContent.trim(), ics: document.getElementById('v8-ics-link').getAttribute('href'), ics2: document.getElementById('v8-ics-mine').getAttribute('href'), search: location.search})")
+            report["checks"]["mine_changes_sum"] = ("고른 2곳(넷플릭스 · 티빙)" in mine["sum"]) and ("7,000원" in mine["sum"])
+            report["checks"]["mine_changes_ics"] = ("need=netflix" in (mine["ics"] or "") and "need=tving" in (mine["ics"] or ""))
+            report["checks"]["mine_in_url"] = ("mine=" in mine["search"])
+            report["mine"] = mine
+            page.locator("#v8-mine").scroll_into_view_if_needed()
+            page.wait_for_timeout(200)
+            page.screenshot(path=str(EVID / "v8_mobile_result_mine.png"), full_page=False)
+            # v8.1 첫 화면 요소
+            report["checks"]["who_and_return_lines"] = bool(page.evaluate("() => !!document.getElementById('v8-who') && !!document.getElementById('v8-return') && document.getElementById('v8-who').textContent.includes('전날 밤 10시')"))
             report["console_errors"]["mobile_result"] = list(errs)
             ctx.close()
 

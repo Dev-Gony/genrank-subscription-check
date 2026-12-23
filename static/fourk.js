@@ -123,6 +123,8 @@
       try { supporter = !!(window.matchMedia && window.matchMedia("(dynamic-range: high)").matches); } catch (e) {}
       hdr.textContent = supporter ? "지원" : "미지원";
     }
+    var pctEl = $("v8-pct");
+    if (pctEl) pctEl.textContent = Math.round(sp.px / FOURK_PX * 100) + "%";
     var cp = $("v8-canvas-px"), cwh = $("v8-canvas-wh");
     if (canvas) {
       var rect = canvas.getBoundingClientRect();
@@ -372,6 +374,56 @@
     if (!state.done) showSide(state.side);
     else renderPixels();
   });
+
+  /* ---------------------------------------------------------- 내가 쓰는 서비스 선택 (4K 웃돈 합계·절약액·.ics) */
+  var mineForm = $("v8-mine");
+  function mineChips() { return qsa("#v8-mine input[type=checkbox]"); }
+  function mineUpdate(persist) {
+    var chips = mineChips();
+    if (!chips.length) return;
+    var sel = chips.filter(function (c) { return c.checked; });
+    chips.forEach(function (c) {
+      var l = c.closest ? c.closest(".v8-chip") : null;
+      if (l) l.classList.toggle("is-on", c.checked);
+    });
+    var sum = sel.reduce(function (a, c) { return a + (parseInt(c.getAttribute("data-diff"), 10) || 0); }, 0);
+    var names = sel.map(function (c) { return c.value; });
+    var el = $("v8-mine-sum");
+    if (el) {
+      if (!sel.length) {
+        el.textContent = "아직 고른 서비스가 없습니다 — 위에서 쓰는 서비스를 고르면 4K 웃돈 월 합계·스탠다드로 낼 때 절약액·결제 전날 .ics 구독 목록이 바뀝니다.";
+      } else {
+        el.textContent = "고른 " + sel.length + "곳(" + names.join(" · ") + "): 4K 웃돈 월 합계 " + sum.toLocaleString("ko-KR") +
+          "원 → 스탠다드로 낮추면 월 " + sum.toLocaleString("ko-KR") + "원 절약. 결제 전날 알림 .ics에 고른 구독이 담깁니다.";
+      }
+    }
+    var keys = sel.map(function (c) {
+      var hit = (DATA.services || []).filter(function (x) { return x.name === c.value; })[0];
+      return hit ? hit.key : null;
+    }).filter(Boolean);
+    var ics = "/homework.ics?day=25" + keys.map(function (k) { return "&need=" + encodeURIComponent(k); }).join("");
+    ["v8-ics-link", "v8-ics-mine"].forEach(function (id) { var a = $(id); if (a) a.href = ics; });
+    if (persist) {
+      try { localStorage.setItem("bokm-v8-mine", JSON.stringify(names)); } catch (e) {}
+      try {
+        var u = new URL(window.location.href);
+        if (names.length) u.searchParams.set("mine", names.join(",")); else u.searchParams.delete("mine");
+        history.replaceState(null, "", u.pathname + u.search + u.hash);
+      } catch (e) {}
+    }
+  }
+  if (mineForm) {
+    mineChips().forEach(function (c) { c.addEventListener("change", function () { mineUpdate(true); }); });
+    if (!/[?&]mine=/.test(window.location.search || "")) {
+      try {
+        var savedMine = JSON.parse(localStorage.getItem("bokm-v8-mine") || "[]");
+        if (savedMine && savedMine.length) {
+          mineChips().forEach(function (c) { if (savedMine.indexOf(c.value) >= 0) c.checked = true; });
+        }
+      } catch (e) {}
+    }
+    mineUpdate(false);
+  }
 
   /* ---------------------------------------------------------- 상태 확인 (느린 응답 안내 포함) */
   var statusEl = $("live-status");

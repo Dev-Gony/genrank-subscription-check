@@ -314,7 +314,7 @@ def test_api_fourk_and_edition_status(client):
     assert st["fourk"]["hits"] == 60 and st["fourk"]["device"] == 10 and st["fourk"]["weeks"] == 9
     assert st["fourk"]["new_services"] == ["애플 TV+", "웨이브", "티빙"]
     hz = client.get("/healthz").get_json()
-    assert hz["version"] == "8.0.0" and hz["fourk_responses"] == 462 and hz["fourk_services"] == 7
+    assert hz["version"] == "8.1.0" and hz["fourk_responses"] == 462 and hz["fourk_services"] == 7
 
 
 def test_weekly_page_has_4k_section(client):
@@ -333,3 +333,20 @@ def test_screen_verdict_wording():
     assert big.startswith("829만 화소 ≥ 4K 829만")
     assert F.scale_million(8294400) == "829만"
     assert F.FOURK_PIXELS == 8294400 and F.FHD_PIXELS == 2073600
+
+def test_home_v8_1_who_return_genrank_verdict_and_mine(client):
+    html = client.get("/?k=abc123&s=4").get_data(as_text=True)
+    # 대상·순간 한 줄 · 다시 열 날
+    assert "전날 밤 10시" in html and "월급 200만 원대 1인가구 30대 직장인" in html
+    assert 'id="v8-who"' in html and 'id="v8-return"' in html and "다음에 다시 열 날" in html
+    # GenRank 응답으로 계산한 결과 블록 — 4K 웃돈이 붙는 서비스 4곳 월 합계 15,000원
+    assert 'id="v8-gr-verdict"' in html and "GenRank.com API 응답 원문으로 계산한 결과" in html
+    assert "넷플릭스 · 디즈니+ · 웨이브 · 티빙" in html and "월 합계 <strong>15,000원</strong>" in html
+    assert 'id="v8-pct"' in html
+    # 내가 쓰는 서비스 선택 — 서버 렌더(?mine=)
+    picked = client.get("/?k=abc123&s=4&mine=넷플릭스,티빙").get_data(as_text=True)
+    assert "고른 2곳(넷플릭스 · 티빙): 4K 웃돈 월 합계" in picked and "7,000원" in picked
+    assert "need=netflix&amp;need=tving" in picked
+    assert 'name="mine" value="넷플릭스" data-diff="3500" checked' in picked
+    # 주간 자동 갱신 근거
+    assert "주간 자동 갱신" in html and "append_latest_week" in html and "0 19 * * *" in html

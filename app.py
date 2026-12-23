@@ -55,7 +55,7 @@ from genrank import homework as HW
 from genrank import fourk as F4K
 from genrank.qr import qr_svg
 
-BUILD_VERSION = "8.0.0"
+BUILD_VERSION = "8.1.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 FOURK_PATH = BASE_DIR / "data" / "fourk.json"
 DEMO_MODES = ("error", "empty", "loading")
@@ -461,6 +461,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                                   "previous_counts": {"responses": 0, "hits": 0, "device": 0}}},
                 services=[], questions4k=[], week_rows=[], lowpaths=[], evidence_url=GENRANK_HOME,
                 qr_url="/qr.svg?d=", tv_url="", share_url="", ics_url="/homework.ics?day=25",
+                paid_sum=0, paid_count=0, paid_names=[], mine_keys=[], mine_sel=[], mine_sum=0,
+                mine_ics="/homework.ics?day=25", mine_names=[], cron_last_checked=None, last_checked_week=None,
                 binomial_pct=F4K.binomial_pct(5, 4), range_from=None, range_to=None, range_weeks=0,
                 bundles_checked=BUNDLE_CHECKED, bundle_sources=BUNDLE_SOURCES, v8_json="{}",
                 meta=_meta("지금 4K 측정값을 읽지 못했습니다 — 보이는 만큼만",
@@ -491,7 +493,29 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         lowpaths = _v8_lowpaths(fk)
         rng = fk.get("range") or {}
         totals = fk.get("totals") or {}
-        v8_payload = {"seed": seed, "rounds": rounds, "score": score, "dev": dev, "totals": totals}
+        # GenRank 결과 블록 — 4K 웃돈이 붙는 서비스 합계
+        paid = [x for x in services if x.get("diff", 0) > 0]
+        paid_sum = sum(x["diff"] for x in paid)
+        paid_count = len(paid)
+        paid_names = [x["name"] for x in paid]
+        # 「내가 쓰는 서비스」 선택(주소 ?mine=키 · 서버 렌더)
+        svc_key_by_name = {x["name"]: (F4K.FOURK_PRICES.get(x["name"]) or {}).get("key") for x in services}
+        mine_raw: list[str] = []
+        for v in (request.args.getlist("mine") if hasattr(request.args, "getlist") else []):
+            mine_raw += [t.strip() for t in str(v).split(",") if t.strip()]
+        mine_keys = set()
+        for t in mine_raw:
+            for x in services:
+                if t in (x["name"], svc_key_by_name.get(x["name"])):
+                    mine_keys.add(svc_key_by_name.get(x["name"]))
+        mine_sel = [x for x in services if svc_key_by_name.get(x["name"]) in mine_keys]
+        mine_sum = sum(int(x.get("diff", 0)) for x in mine_sel)
+        mine_need = "&".join(f"need={quote(k, safe='')}" for k in [svc_key_by_name.get(x["name"]) for x in mine_sel] if k)
+        mine_ics = "/homework.ics?day=25" + ("&" + mine_need if mine_need else "")
+        v8_payload = {"seed": seed, "rounds": rounds, "score": score, "dev": dev, "totals": totals,
+                      "services": [{"name": x["name"], "key": svc_key_by_name.get(x["name"]), "diff": x["diff"],
+                                    "price_note": x["price_note"]} for x in services],
+                      "icsBase": "/homework.ics?day=25", "mine": sorted(mine_keys)}
         brand = "보이는 만큼만"
         tagline = "AI가 권한 4K 요금제, 이 화면에서 4K를 맞힐 수 있는지 다섯 판"
         title = f"{brand} — {tagline}"
@@ -511,7 +535,12 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "home_v8.html", page="home", fatal_error=False, seed=seed, rounds=rounds, score=score, dev=dev,
             fourk=fk, services=services, questions4k=qs4k, week_rows=week_rows, lowpaths=lowpaths,
             evidence_url=evidence_url, qr_url=qr_url, tv_url=tv_url, share_url=share_url,
-            ics_url="/homework.ics?day=25", binomial_pct=F4K.binomial_pct(5, 4),
+            ics_url=mine_ics, paid_sum=paid_sum, paid_count=paid_count, paid_names=paid_names,
+            mine_keys=sorted(mine_keys), mine_sel=mine_sel, mine_sum=mine_sum, mine_ics=mine_ics,
+            mine_names=[x["name"] for x in mine_sel],
+            cron_last_checked=_cron_last_checked(settings),
+            last_checked_week=(_live_check(settings).get("week") if settings.has_key else None),
+            binomial_pct=F4K.binomial_pct(5, 4),
             range_from=rng.get("from"), range_to=rng.get("to"), range_weeks=rng.get("weeks", 0),
             bundles_checked=BUNDLE_CHECKED, bundle_sources=BUNDLE_SOURCES,
             v8_json=json.dumps(v8_payload, ensure_ascii=False),
