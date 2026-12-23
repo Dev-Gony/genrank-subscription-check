@@ -248,6 +248,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     app.config["EDITION"] = edition
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
+    app.json.ensure_ascii = False
+    app.json.sort_keys = False
 
     @app.context_processor
     def inject_globals():
@@ -435,7 +437,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         site = (request.url_root or "http://localhost:5000/").rstrip("/")
         body = OFFICIAL.build_service_ics(svc, day, _today(), site, fourk_svc,
                                            checked_date=store["official"].get("checked_date"))
-        resp = Response(body, mimetype="text/calendar; charset=utf-8")
+        resp = Response(body, mimetype="text/calendar")
         resp.headers["Content-Disposition"] = f'attachment; filename="{svc.get("key") or "service"}-night-before.ics"'
         resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -556,11 +558,11 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
         data = (request.args.get("data") or request.args.get("d") or "").strip()
         if not data or len(data.encode("utf-8")) > 106:
             return Response("QR 코드로 담을 주소가 없거나 너무 깁니다 (최대 106바이트).", status=400,
-                            mimetype="text/plain; charset=utf-8")
+                            mimetype="text/plain")
         try:
             svg = qr_svg(data)
         except ValueError as exc:
-            return Response(str(exc), status=400, mimetype="text/plain; charset=utf-8")
+            return Response(str(exc), status=400, mimetype="text/plain")
         resp = Response(svg, mimetype="image/svg+xml; charset=utf-8")
         resp.headers["Cache-Control"] = "public, max-age=86400"
         return resp
@@ -702,14 +704,14 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             text = (BASE_DIR / "CREDITS.md").read_text(encoding="utf-8")
         except Exception:  # noqa: BLE001
             abort(404)
-        return Response(text, mimetype="text/plain; charset=utf-8")
+        return Response(text, mimetype="text/plain")
 
     # ------------------------------------------------------------------ SEO
     @app.get("/robots.txt")
     def robots():
         body = ("User-agent: *\nAllow: /\n\n"
                 f"Sitemap: {(request.url_root or 'http://localhost:5000/').rstrip('/')}/sitemap.xml\n")
-        return Response(body, mimetype="text/plain; charset=utf-8")
+        return Response(body, mimetype="text/plain")
 
     @app.get("/sitemap.xml")
     def sitemap():
