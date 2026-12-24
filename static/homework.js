@@ -112,7 +112,10 @@
         retLine.textContent = "견본: " + Math.floor(tripSeconds / 60) + "분 " + (tripSeconds % 60) + "초 만에 다녀옴";
       }
       var aiInput = document.getElementById("ai-sentence");
-      if (aiInput && typeof c.ai_sentence === "string") aiInput.value = c.ai_sentence;
+      if (aiInput && typeof c.ai_sentence === "string") {
+        if (aiInput.tagName === "INPUT" || aiInput.tagName === "TEXTAREA") aiInput.value = c.ai_sentence;
+        else aiInput.textContent = c.ai_sentence;
+      }
       var aiBox = document.getElementById("ai-return");
       if (aiBox) aiBox.style.display = c.ai_sentence ? "" : "none";
       if (srcLink && c.source) { srcLink.textContent = (c.source.name || "공식 출처") + " ↗"; srcLink.href = c.source.url || "#"; }

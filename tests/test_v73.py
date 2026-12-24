@@ -127,9 +127,10 @@ def test_first_html_has_return_block_ai_sentence_and_noscript(client, hw, trips)
     assert TRIPS.ai_sentence(hero) in home
     # 돌아옴 블록은 카드 id와 실측 초를 data 속성으로 들고 있다 (trip.js가 돌아왔을 때 갱신)
     assert f'id="trip-return" data-card-id="{hero["id"]}" data-measured-seconds="{hero_trip["seconds"]}"' in home
-    # 기록 칸은 <input readonly> — AI 답변 붙여넣는 <textarea>는 여전히 없다
+    # 돌려줄 문장은 줄바꿈되는 읽기 전용 상자 — AI 답변 붙여넣는 <textarea>는 여전히 없다
     assert "<textarea" not in home
-    assert 'id="ai-sentence" type="text" readonly' in home
+    assert 'id="ai-sentence"' in home and 'aria-labelledby="ai-return-label"' in home
+    assert "AI에게 돌려줄 문장" in home
 
 
 def test_trip_js_reads_sessionstorage_and_listens_to_visibilitychange():

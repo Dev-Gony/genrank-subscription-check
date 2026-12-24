@@ -71,8 +71,8 @@
   {% endif %}
   {% if card.kind == 'diff' %}
   <div class="v7-ai-return" id="ai-return">
-    <label class="v7-ai-return-label" for="ai-sentence">AI에게 돌려줄 문장</label>
-    <input class="v7-ai-sentence" id="ai-sentence" type="text" readonly value="{{ ai_sentence(card) }}" aria-label="AI에게 돌려줄 문장">
+    <span class="v7-ai-return-label" id="ai-return-label">AI에게 돌려줄 문장</span>
+    <p class="v7-ai-sentence" id="ai-sentence" aria-labelledby="ai-return-label">{{ ai_sentence(card) }}</p>
     <button type="button" class="btn" id="copy-ai-sentence" data-copy-ai="#ai-sentence">문장 복사</button>
     <span id="ai-copy-status" role="status" aria-live="polite"></span>
   </div>

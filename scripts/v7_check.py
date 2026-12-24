@@ -224,7 +224,7 @@ def main() -> None:
             t: dict = {}
             t["before_click_line"] = page2.locator("#trip-return-line").inner_text()
             t["count_before"] = page2.locator("#trip-count").inner_text()
-            t["ai_sentence_value"] = page2.locator("#ai-sentence").input_value()
+            t["ai_sentence_value"] = page2.locator("#ai-sentence").inner_text()
             # 1) 「직접 다녀와 보기 →」 누름 (새 탭으로 공식 페이지를 연다 — 바깥 요청은 막아 둔다)
             with ctx2.expect_page(timeout=8000) as newp:
                 page2.locator("#deck-trip-go").click()

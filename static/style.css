@@ -1132,3 +1132,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* v7.3 터치 타깃 — 다녀옴 판정·문장 복사 버튼도 44px 이상 */
 .v7-return-btns .btn { min-height: 44px; }
 .v7-ai-return .btn { min-height: 44px; }
+/* v7.3 AI에게 돌려줄 문장은 줄바꿈되는 읽기 전용 상자 (긴 문장이 잘리지 않게) */
+.v7-ai-return { display: block; }
+.v7-ai-return-label { display: block; }
+.v7-ai-sentence { margin: 3px 0 4px; padding: 5px 8px; border: 1px solid var(--rule); background: var(--paper); font-size: 11.5px; line-height: 1.45; color: var(--ink); }
+.v7-ai-return .btn { font-size: 11px; padding: 4px 8px; }
+.v7-return .v7-trip-note { margin: 0 0 4px; font-size: 11px; line-height: 1.4; }
