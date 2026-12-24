@@ -52,7 +52,7 @@ from genrank.bundles import (AI_WEIGHT_MODES as BUNDLE_AI_MODES, CHECKED as BUND
 from genrank.weekly import load_cached_edition, refresh_if_newer
 from genrank import homework as HW
 
-BUILD_VERSION = "7.0.0"
+BUILD_VERSION = "7.2.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
 SEED_NEEDS = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]

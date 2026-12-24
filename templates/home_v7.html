@@ -78,7 +78,7 @@
 
     <div class="v7-quote-wrap">
       <p class="v7-quote-label">AI가 남긴 말 (GenRank.com {{ week_start }} 응답 원문)</p>
-      <blockquote class="v7-quote" id="deck-quote">“{{ hero.quote }}”</blockquote>
+      <blockquote class="v7-quote" id="deck-quote"><span class="v7-quote-text" id="deck-quote-text">“{{ hero.quote }}”</span> <cite class="v7-quote-cite" id="deck-quote-cite">— <span id="deck-quote-model">{{ hero.model_short }}</span> · <a href="{{ hero.genrank_url }}" target="_blank" rel="noopener" id="deck-quote-link">이 답이 나온 질문</a> · GenRank.com <span id="deck-quote-week">{{ week_start }}</span></cite></blockquote>
     </div>
 
     <div class="v7-verdict">
@@ -223,12 +223,10 @@
   <ul class="v7-grid">
     {% for c in diff_cards %}
     <li class="v7-mini v7-mini-{{ c.verdict_class }}">
-      <a class="v7-mini-link" href="{{ c.card_url }}">
-        <span class="v7-mini-top"><strong>{{ c.service_name }}</strong> <span class="v7-mini-model">{{ c.model_short }}</span></span>
-        <span class="v7-mini-quote">“{{ c.quote }}”</span>
-        <span class="v7-mini-verdict">AI {{ c.said_label }} → 공식 {{ c.actual_text }} <b>{{ c.diff_label }}</b></span>
-        <span class="v7-mini-stamp v7-stamp-{{ c.verdict_class }}">{{ c.stamp_headline }} · {{ c.stamp_detail }}{% if c.severity == 'boundary' %} <em>(경계)</em>{% endif %}</span>
-      </a>
+      <span class="v7-mini-top"><strong>{{ c.service_name }}</strong> <span class="v7-mini-model">{{ c.model_short }}</span></span>
+      <p class="v7-mini-quote"><span class="v7-mini-quote-text">“{{ c.quote }}”</span> <cite class="v7-mini-cite">— {{ c.model_short }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">이 답이 나온 질문</a> · GenRank.com {{ week_start }}</cite></p>
+      <span class="v7-mini-verdict">AI {{ c.said_label }} → 공식 {{ c.actual_text }} <b>{{ c.diff_label }}</b></span>
+      <a class="v7-mini-link" href="{{ c.card_url }}"><span class="v7-mini-stamp v7-stamp-{{ c.verdict_class }}">{{ c.stamp_headline }} · {{ c.stamp_detail }}{% if c.severity == 'boundary' %} <em>(경계)</em>{% endif %}</span></a>
       <span class="v7-mini-src"><a href="{{ c.source.url }}" target="_blank" rel="noopener">{{ c.source.name }} ↗</a> · {{ c.checked }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a></span>
     </li>
     {% endfor %}
@@ -245,8 +243,8 @@
   <ul class="v7-req-cards">
     {% for c in sandbox_cards %}
     <li class="v7-req-card">
-      <a class="v7-req-card-q" href="{{ c.card_url }}">“{{ c.quote }}”</a>
-      <span class="v7-req-card-meta">{{ c.service_name }} · {{ c.model_short }} · ‘{{ c.request_kind }}’ · <span class="v7-mini-stamp v7-stamp-req">{{ c.stamp_headline }} {{ c.stamp_detail }}</span></span>
+      <p class="v7-req-card-q"><span class="v7-req-card-quote">“{{ c.quote }}”</span> <cite class="v7-mini-cite">— {{ c.model_short }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">이 답이 나온 질문</a> · GenRank.com {{ week_start }}</cite></p>
+      <span class="v7-req-card-meta">{{ c.service_name }} · {{ c.model_short }} · ‘{{ c.request_kind }}’ · <span class="v7-mini-stamp v7-stamp-req">{{ c.stamp_headline }} {{ c.stamp_detail }}</span> · <a href="{{ c.card_url }}">카드 자세히 →</a></span>
       <span class="v7-mini-src"><a href="{{ c.source.url }}" target="_blank" rel="noopener">{{ c.source.name }} ↗</a> · {{ c.checked }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a></span>
     </li>
     {% endfor %}

@@ -15,6 +15,9 @@
     var deck = document.getElementById("deck");
     var no = document.getElementById("deck-no");
     var quote = document.getElementById("deck-quote");
+    var quoteText = document.getElementById("deck-quote-text");
+    var quoteModel = document.getElementById("deck-quote-model");
+    var quoteLink = document.getElementById("deck-quote-link");
     var said = document.getElementById("deck-said");
     var stamp = document.getElementById("deck-stamp");
     var note = document.getElementById("deck-note");
@@ -32,7 +35,10 @@
       var c = cards[((idx % cards.length) + cards.length) % cards.length];
       i = idx;
       if (no) no.textContent = "숙제 " + (i + 1) + " / " + cards.length;
-      if (quote) quote.textContent = "“" + c.quote + "”";
+      if (quoteText) quoteText.textContent = "“" + c.quote + "”";
+      else if (quote) quote.textContent = "“" + c.quote + "”";
+      if (quoteModel) quoteModel.textContent = c.model_short || "";
+      if (quoteLink) quoteLink.href = c.genrank_url || "#";
       if (said) {
         said.innerHTML = "";
         if (c.verdict_class === "diff") {

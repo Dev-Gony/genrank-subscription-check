@@ -13,8 +13,8 @@
   </header>
 
   <div class="v7-quote-wrap">
-    <p class="v7-quote-label">AI가 남긴 말 (응답 원문)</p>
-    <blockquote class="v7-quote">“{{ card.quote }}”</blockquote>
+    <p class="v7-quote-label">AI가 남긴 말 (GenRank.com {{ card.week_start }} 응답 원문)</p>
+    <blockquote class="v7-quote"><span class="v7-quote-text">“{{ card.quote }}”</span> <cite class="v7-quote-cite">— {{ card.model_short }} · <a href="{{ card.genrank_url }}" target="_blank" rel="noopener">이 답이 나온 질문</a> · GenRank.com {{ card.week_start }}</cite></blockquote>
   </div>
 
   <div class="v7-verdict">

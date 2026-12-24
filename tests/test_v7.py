@@ -146,7 +146,7 @@ def test_weekly_page_and_api(client, hw):
     assert st["homework"]["diff_cards"] == 12
     assert st["homework"]["cards"] == len(hw["cards"])
     hz = client.get("/healthz").get_json()
-    assert hz["version"] == "7.0.0" and hz["diff_cards"] == 12
+    assert hz["version"] == "7.2.0" and hz["diff_cards"] == 12
 
 
 def test_homework_ics(client):
@@ -216,3 +216,83 @@ def test_real_error_and_empty_states(client, monkeypatch):
                                           cache_dir=Path("/tmp/nae-gudok-test-cache-v7-empty")))
     html2 = fresh2.test_client().get("/").get_data(as_text=True)
     assert "아직 이번 주 숙제 카드가 없습니다" in html2
+
+
+def _quote_inner_htmls(html: str) -> list[str]:
+    """AI 문장을 담는 요소(v7-quote · v7-mini-quote · v7-req-card-q)의 내부 HTML을 모두 모은다."""
+    from html.parser import HTMLParser
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+            "param", "source", "track", "wbr"}
+    WANTED = {"v7-quote", "v7-mini-quote", "v7-req-card-q"}
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.open = []
+            self.out = []
+
+        def handle_starttag(self, tag, attrs):
+            raw = self.get_starttag_text() or ""
+            for el in self.open:
+                if el["capture"]:
+                    el["buf"].append(raw)
+            if tag in VOID:
+                return
+            cls = (dict(attrs).get("class") or "").split()
+            self.open.append({"tag": tag, "capture": bool(set(cls) & WANTED), "buf": []})
+
+        def handle_startendtag(self, tag, attrs):
+            raw = self.get_starttag_text() or ""
+            for el in self.open:
+                if el["capture"]:
+                    el["buf"].append(raw)
+
+        def handle_endtag(self, tag):
+            for i in range(len(self.open) - 1, -1, -1):
+                if self.open[i]["tag"] == tag:
+                    while len(self.open) > i:
+                        el = self.open.pop()
+                        if el["capture"]:
+                            self.out.append("".join(el["buf"]))
+                    break
+            raw = f"</{tag}>"
+            for el in self.open:
+                if el["capture"]:
+                    el["buf"].append(raw)
+
+        def handle_data(self, data):
+            for el in self.open:
+                if el["capture"]:
+                    el["buf"].append(data)
+
+    p = P()
+    p.feed(html)
+    return p.out
+
+
+def test_every_card_has_source_question_link_next_to_ai_sentence(client, hw):
+    """v7.2 — 홈 판정 카드와 /cards/ 카드의 AI 문장과 같은 요소 안에 출처 질문 링크 + 측정 주가 있어야 한다."""
+    week = hw["week_start"]
+    home = client.get("/").get_data(as_text=True)
+    quotes = _quote_inner_htmls(home)
+    # 홈 판정 카드 1 + 다른 가격 카드 + 확인 요청 카드(서비스가 붙은 카드 최대 18장)
+    sandbox_n = min(18, sum(1 for c in hw["request_cards"] if c.get("service_key")))
+    assert len(quotes) == 1 + len(hw["diff_cards"]) + sandbox_n, len(quotes)
+    for inner in quotes:
+        assert 'href="https://www.genrank.com/ko-kr/q/' in inner, inner[:200]
+        assert "이 답이 나온 질문" in inner, inner[:200]
+        assert week in inner, inner[:200]
+    # 판정 카드의 링크는 그 카드가 나온 질문의 주소와 같다
+    assert f'href="{hw["hero"]["genrank_url"]}"' in home
+    # /cards/ 카드 목록 한 쪽(40장) 전부
+    card_quotes = _quote_inner_htmls(client.get("/cards/").get_data(as_text=True))
+    assert len(card_quotes) == 40, len(card_quotes)
+    for inner in card_quotes:
+        assert 'href="https://www.genrank.com/ko-kr/q/' in inner
+        assert "이 답이 나온 질문" in inner and week in inner
+    # 카드 상세의 AI 문장에도 같은 링크
+    detail_quotes = _quote_inner_htmls(client.get(hw["hero"]["card_url"]).get_data(as_text=True))
+    assert len(detail_quotes) == 1
+    assert hw["hero"]["genrank_url"] in detail_quotes[0]
+    assert "이 답이 나온 질문" in detail_quotes[0] and week in detail_quotes[0]

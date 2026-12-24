@@ -16,12 +16,10 @@
 <ul class="v7-grid v7-grid-wide">
   {% for c in rows %}
   <li class="v7-mini v7-mini-{{ c.verdict_class }}">
-    <a class="v7-mini-link" href="{{ c.card_url }}">
-      <span class="v7-mini-top"><strong>{{ c.service_name or '공식 안내' }}</strong> <span class="v7-mini-model">{{ c.model_short }}{% if c.request_kind %} · ‘{{ c.request_kind }}’{% endif %}</span></span>
-      <span class="v7-mini-quote">“{{ c.quote }}”</span>
-      {% if c.kind == 'diff' %}<span class="v7-mini-verdict">AI {{ c.said_label }} → 공식 {{ c.actual_text }} <b>{{ c.diff_label }}</b></span>{% endif %}
-      <span class="v7-mini-stamp v7-stamp-{{ c.verdict_class }}">{{ c.stamp_headline }} · {{ c.stamp_detail }}{% if c.severity == 'boundary' %} <em>(경계)</em>{% endif %}</span>
-    </a>
+    <span class="v7-mini-top"><strong>{{ c.service_name or '공식 안내' }}</strong> <span class="v7-mini-model">{{ c.model_short }}{% if c.request_kind %} · ‘{{ c.request_kind }}’{% endif %}</span></span>
+    <p class="v7-mini-quote"><span class="v7-mini-quote-text">“{{ c.quote }}”</span> <cite class="v7-mini-cite">— {{ c.model_short }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">이 답이 나온 질문</a> · GenRank.com {{ hw.week_start }}</cite></p>
+    {% if c.kind == 'diff' %}<span class="v7-mini-verdict">AI {{ c.said_label }} → 공식 {{ c.actual_text }} <b>{{ c.diff_label }}</b></span>{% endif %}
+    <a class="v7-mini-link" href="{{ c.card_url }}"><span class="v7-mini-stamp v7-stamp-{{ c.verdict_class }}">{{ c.stamp_headline }} · {{ c.stamp_detail }}{% if c.severity == 'boundary' %} <em>(경계)</em>{% endif %}</span></a>
     <span class="v7-mini-src"><a href="{{ c.source.url }}" target="_blank" rel="noopener">{{ c.source.name }} ↗</a> · {{ c.checked }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a></span>
   </li>
   {% endfor %}
