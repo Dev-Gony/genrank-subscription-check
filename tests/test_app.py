@@ -235,7 +235,7 @@ def test_question_page(client):
     r = client.get("/q/video-streaming-apps-ko/")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
-    for needle in ["가장 좋은 영상 스트리밍 앱은?", "AI 6곳의 답", "이 질문에서 내 구독 16종이 불린 횟수",
+    for needle in ["가장 좋은 영상 스트리밍 앱은?", "AI 6곳의 답", "이 질문에서 내 구독 20종이 불린 횟수",
                    "인용:", "https://www.genrank.com/ko-kr/q/video-streaming-apps-ko", "넷플릭스"]:
         assert needle in html, needle
     assert "og-q-video-streaming-apps-ko.png" in html
@@ -257,7 +257,7 @@ def test_404_page(client):
     assert r.status_code == 404
     html = r.get_data(as_text=True)
     assert "페이지를 찾지 못했습니다" in html
-    assert "구독 16종 목록 보기" in html
+    assert "구독 20종 목록 보기" in html
 
 
 def test_meta_title_differs_per_page(client):

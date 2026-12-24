@@ -75,9 +75,46 @@
         var a = document.createElement("a");
         a.href = (c.source && c.source.url) || "#";
         a.target = "_blank"; a.rel = "noopener";
-        a.textContent = "공식 페이지에서 확인 →";
+        a.id = "deck-trip-link";
+        a.setAttribute("data-trip-link", "");
+        a.setAttribute("data-card-id", c.id || "");
+        a.textContent = "직접 다녀와 보기 →";
         todo.appendChild(a);
       }
+      var tripGo = document.getElementById("deck-trip-go");
+      if (tripGo) {
+        tripGo.href = (c.source && c.source.url) || "#";
+        tripGo.setAttribute("data-card-id", c.id || "");
+      }
+      /* v7.3 — 카드를 넘기면 그 카드의 실측 기록 줄·돌아옴 블록·AI에게 돌려줄 문장도 같이 바뀐다 */
+      var tripEl = document.getElementById("deck-trip");
+      var tripLine = document.getElementById("deck-trip-line");
+      var tripNoteEl = document.getElementById("deck-trip-note");
+      if (tripEl && tripLine) {
+        if (c.trip_line) {
+          tripLine.textContent = c.trip_line;
+          tripEl.style.display = "";
+          if (tripNoteEl) tripNoteEl.textContent = c.trip_note ? "다녀와 보니: " + c.trip_note : "";
+        } else {
+          tripEl.style.display = "none";
+        }
+      }
+      var tripSeconds = parseInt(c.trip_seconds, 10) || 0;
+      var retBox = document.getElementById("trip-return");
+      if (retBox) {
+        retBox.setAttribute("data-card-id", c.id || "");
+        retBox.setAttribute("data-measured-seconds", String(tripSeconds));
+        retBox.removeAttribute("data-elapsed-seconds");
+        retBox.classList.remove("is-returned");
+      }
+      var retLine = document.getElementById("trip-return-line");
+      if (retLine) {
+        retLine.textContent = "견본: " + Math.floor(tripSeconds / 60) + "분 " + (tripSeconds % 60) + "초 만에 다녀옴";
+      }
+      var aiInput = document.getElementById("ai-sentence");
+      if (aiInput && typeof c.ai_sentence === "string") aiInput.value = c.ai_sentence;
+      var aiBox = document.getElementById("ai-return");
+      if (aiBox) aiBox.style.display = c.ai_sentence ? "" : "none";
       if (srcLink && c.source) { srcLink.textContent = (c.source.name || "공식 출처") + " ↗"; srcLink.href = c.source.url || "#"; }
       if (grLink) grLink.href = c.genrank_url || "#";
       if (localLink) localLink.href = c.local_url || "#";

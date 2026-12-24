@@ -35,6 +35,33 @@ _REQUEST_PATTERNS: list[tuple[str, re.Pattern]] = [
 _OFFICIAL_BROAD = re.compile(r"공식\s*(?:사이트|페이지|앱|판매처|채널|웹)")
 _CANCEL_PATH = re.compile(r"해지|구독\s*취소|취소\s*방법|요금제\s*관리|멤버십\s*관리")
 
+# v7.3 — '어디서 확인하는지' 주소·메뉴 경로 탐지 규칙 (확인을 넘긴 응답 원문 전체에서)
+#   주소: http(s)://… · www.… · 도메인(com·co.kr·kr·net·org·io·app·go.kr) · 마크다운 링크 [...] (…)
+#   메뉴 경로: '내 정보 > 이용권' 처럼 화살표(>·→·›·»·＞)로 이은 2~4칸 경로 가운데
+#              설정·계정·메뉴·구독·요금제·멤버십·결제 같은 메뉴 낱말이 든 것
+_URL_IN_TEXT = re.compile(
+    r"https?://[^\s)\]>\"']+"
+    r"|www\.[a-z0-9-]+(?:\.[a-z]{2,})+(?:/[^\s)\]>\"']*)?"
+    r"|\b[a-z0-9][a-z0-9-]*\.(?:com|co\.kr|kr|net|org|io|app|go\.kr)(?:/[^\s)\]>\"']*)?",
+    re.I,
+)
+_MENU_PATH = re.compile(r"(?:[가-힣A-Za-z0-9]{1,14}\s*(?:>|→|›|»|＞)\s*){1,3}[가-힣A-Za-z0-9]{1,14}")
+_MENU_WORDS = re.compile(
+    r"내\s*정보|마이\s*페이지|마이페이지|\bMY\b|설정|계정|메뉴|구독|요금제|멤버십|프로필|결제|장바구니|스토어|앱\s*내"
+)
+
+
+def _has_url(s: str) -> bool:
+    return bool(_URL_IN_TEXT.search(s or ""))
+
+
+def _has_menu_path(s: str) -> bool:
+    return any(_MENU_WORDS.search(m.group(0)) for m in _MENU_PATH.finditer(s or ""))
+
+
+def _has_destination(s: str) -> bool:
+    return _has_url(s) or _has_menu_path(s)
+
 # 서비스 이름 패턴 — 공식 요금표(bundles.SERVICES)의 key 기준
 _SERVICE_PATTERNS: dict[str, re.Pattern] = {
     "netflix": re.compile(r"넷플릭스|Netflix"),
@@ -427,6 +454,11 @@ def build_homework(edition) -> dict:
     request_sentences = len(request_rows)
     request_responses = len(request_resp_keys)
 
+    # v7.3 — 확인을 넘긴 응답 가운데 '어디서 확인하는지' 주소·메뉴 경로까지 적은 답
+    url_resp_keys = {k for k in request_resp_keys if _has_url(_response_text(edition, *k) or "")}
+    menu_resp_keys = {k for k in request_resp_keys if _has_menu_path(_response_text(edition, *k) or "")}
+    dest_resp_keys = url_resp_keys | menu_resp_keys
+
     # 모델별 분포 (확인 요청 문장이 있는 응답 수)
     model_dist_rows: list[dict] = []
     for mid, short in model_short.items():
@@ -600,10 +632,15 @@ def build_homework(edition) -> dict:
     facts = {
         "request_with_price": with_price,
         "request_with_cancel": with_cancel,
+        "request_with_destination": len(dest_resp_keys),
+        "request_with_url": len(url_resp_keys),
+        "request_with_menu_path": len(menu_resp_keys),
         "request_share": req_share,
         "mismatch_share": mismatch_share,
         "top_model_responses": top_model["responses"] if top_model else 0,
         "other_models_responses": others,
+        "destination_line": (f"확인을 넘긴 {request_responses}편 중 어디서 확인하는지 주소나 메뉴 경로까지 적은 답은 "
+                             f"{len(dest_resp_keys)}편입니다."),
         "lines": [
             f"AI가 ‘확인하세요’라고 쓴 {request_responses}편(전체 {total_responses}편의 {req_share}%) 중 가격 숫자를 함께 적은 답변은 {with_price}편, 해지 방법까지 적어 준 답변은 {with_cancel}편뿐입니다.",
             f"가장 자주 확인을 요구한 AI는 {top_model['short'] if top_model else '-'} {top_model['responses'] if top_model else 0}편 — 나머지 5곳을 모두 합치면 {others}편입니다.",

@@ -146,7 +146,7 @@ def test_weekly_page_and_api(client, hw):
     assert st["homework"]["diff_cards"] == 12
     assert st["homework"]["cards"] == len(hw["cards"])
     hz = client.get("/healthz").get_json()
-    assert hz["version"] == "7.2.0" and hz["diff_cards"] == 12
+    assert hz["version"] == "7.3.0" and hz["diff_cards"] == 12
 
 
 def test_homework_ics(client):

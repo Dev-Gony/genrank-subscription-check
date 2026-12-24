@@ -29,11 +29,15 @@
     </div>
   </div>
 
+  {% set tr = trip_index.get(card.id) %}
+  {% if tr %}<p class="v7-trip" id="card-trip"><span class="v7-trip-line">{{ trip_line(tr) }}</span>{% if tr.note %} <span class="v7-trip-note">— {{ tr.note }}</span>{% endif %}</p>{% endif %}
+
   {% if card.kind == 'diff' and card.actual_second %}
   <p class="v7-note">AI가 적은 두 번째 금액도 공식과 다릅니다: {{ card.actual_second_label }} 공식 {{ '{:,}'.format(card.actual_second) }}원.</p>
   {% endif %}
   <p class="v7-note">{{ card.note }}</p>
-  <p class="v7-todo">{% if card.cancel_path %}<strong>지금 할 일:</strong> {{ card.service_name }} {{ card.cancel_where }} 해지 경로 — {{ card.cancel_path }} (약 {{ card.cancel_clicks }}클릭). {{ card.cancel_trap }} <a href="{{ card.source.url }}" target="_blank" rel="noopener">공식 페이지에서 확인 →</a>{% else %}<strong>지금 할 일:</strong> <a href="{{ card.source.url }}" target="_blank" rel="noopener">공식 페이지에서 {{ card.service_name or '요금' }} 확인 →</a>{% endif %}</p>
+  <p class="v7-todo">{% if card.cancel_path %}<strong>지금 할 일:</strong> {{ card.service_name }} {{ card.cancel_where }} 해지 경로 — {{ card.cancel_path }} (약 {{ card.cancel_clicks }}클릭). {{ card.cancel_trap }} <a href="{{ card.source.url }}" target="_blank" rel="noopener" data-trip-link data-card-id="{{ card.id }}">직접 다녀와 보기 →</a>{% else %}<strong>지금 할 일:</strong> <a href="{{ card.source.url }}" target="_blank" rel="noopener" data-trip-link data-card-id="{{ card.id }}">직접 다녀와 보기 →</a>{% endif %}</p>
+  <p class="v7-trip-hint">누르면 시간을 잽니다. 돌아오면 여기에 찍힙니다.</p>
 
   <dl class="v7-src">
     <div><dt>공식 출처</dt><dd><a href="{{ card.source.url }}" target="_blank" rel="noopener">{{ card.source.name }} ↗</a></dd></div>
@@ -52,10 +56,34 @@
   </div>
   <p class="sr-only" id="card-copy">{{ card.service_name or '공식 안내' }}: AI “{{ card.quote }}” → {{ card.stamp_headline }} · {{ card.stamp_detail }} (공식 출처 {{ card.source.name }}, {{ card.checked }}) — 다녀왔습니다, GenRank.com {{ card.week_start }}</p>
   <p class="v7-save-status" id="copy-status" role="status" aria-live="polite"></p>
+
+  {% if tr %}
+  <section class="v7-return" id="trip-return" data-card-id="{{ card.id }}" data-measured-seconds="{{ tr.seconds }}" aria-labelledby="trip-return-title">
+    <h3 class="v7-return-title" id="trip-return-title">다녀오셨어요?</h3>
+    <p class="v7-return-line" id="trip-return-line">{{ trip_sample(tr) }}</p>
+    <div class="v7-return-btns" role="group" aria-label="다녀온 값 판정">
+      <button type="button" class="btn v7-verdict-btn" id="trip-same" data-trip-verdict="same">같은 값이었어요</button>
+      <button type="button" class="btn v7-verdict-btn" id="trip-diff" data-trip-verdict="different">다른 값이었어요</button>
+      <button type="button" class="btn v7-verdict-btn" id="trip-miss" data-trip-verdict="missing">못 찾았어요</button>
+    </div>
+    <p class="v7-return-status" id="trip-verdict-status" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+  {% if card.kind == 'diff' %}
+  <div class="v7-ai-return" id="ai-return">
+    <label class="v7-ai-return-label" for="ai-sentence">AI에게 돌려줄 문장</label>
+    <input class="v7-ai-sentence" id="ai-sentence" type="text" readonly value="{{ ai_sentence(card) }}" aria-label="AI에게 돌려줄 문장">
+    <button type="button" class="btn" id="copy-ai-sentence" data-copy-ai="#ai-sentence">문장 복사</button>
+    <span id="ai-copy-status" role="status" aria-live="polite"></span>
+  </div>
+  {% endif %}
+  <p class="v7-trip-count" id="trip-count" role="status" aria-live="polite">내가 다녀온 숙제 0건 · 0분 (이 휴대폰에만 저장)</p>
+  <p class="v7-noscript-note" id="trip-noscript">스크립트가 꺼져 있으면 시간은 재지 못합니다. 대신 확인한 값과 공식 링크는 그대로 보입니다.</p>
 </article>
 
 <p class="back-line"><a href="/cards/">← 숙제 카드 {{ hw.cards|length }}장 전체 보기</a> · <a href="/cards/?kind=diff">다른 가격 {{ hw.prices.diff }}건</a> · <a href="/weekly/">이번 주 다녀온 기록</a></p>
 {% endblock %}
 {% block scripts %}
 <script src="/static/homework.js?v={{ build_version }}" defer></script>
+<script src="/static/js/trip.js?v={{ build_version }}" defer></script>
 {% endblock %}

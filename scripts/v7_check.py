@@ -203,6 +203,69 @@ def main() -> None:
             report["interactions"] = it
             ctx.close()
 
+            # v7.3 다녀오기 시계 — 「직접 다녀와 보기 →」 누름 → 숨김(visibilitychange) 2초 → 복귀 → '2초' 표시
+            ctx2 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                       is_mobile=True, has_touch=True, locale="ko-KR")
+            try:
+                ctx2.grant_permissions(["clipboard-read", "clipboard-write"])
+            except Exception:
+                pass
+            page2 = ctx2.new_page()
+
+            def _block_outside(route):
+                if route.request.url.startswith(base):
+                    route.continue_()
+                else:
+                    route.abort()
+
+            ctx2.route("**/*", _block_outside)
+            page2.goto(base + "/", wait_until="networkidle")
+            page2.wait_for_timeout(300)
+            t: dict = {}
+            t["before_click_line"] = page2.locator("#trip-return-line").inner_text()
+            t["count_before"] = page2.locator("#trip-count").inner_text()
+            t["ai_sentence_value"] = page2.locator("#ai-sentence").input_value()
+            # 1) 「직접 다녀와 보기 →」 누름 (새 탭으로 공식 페이지를 연다 — 바깥 요청은 막아 둔다)
+            with ctx2.expect_page(timeout=8000) as newp:
+                page2.locator("#deck-trip-go").click()
+            out_page = newp.value
+            try:
+                out_page.wait_for_timeout(300)
+            except Exception:
+                pass
+            t["trip_started"] = page2.evaluate("() => sessionStorage.getItem('danyeowassseumnida-v7-trip')")
+            # 2) 숨김(visibilitychange) → 2초
+            page2.evaluate("""() => { Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange')); }""")
+            page2.wait_for_timeout(2000)
+            # 3) 복귀(visibilitychange, visible)
+            page2.evaluate("""() => { Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'visible'}); document.dispatchEvent(new Event('visibilitychange')); }""")
+            page2.wait_for_timeout(200)
+            t["after_return_line"] = page2.locator("#trip-return-line").inner_text()
+            t["shows_2sec"] = "2초 만에 다녀오셨습니다" in t["after_return_line"]
+            t["elapsed_attr"] = page2.locator("#trip-return").get_attribute("data-elapsed-seconds")
+            try:
+                out_page.close()
+            except Exception:
+                pass
+            # 4) 판정 버튼 → localStorage 누적 + 카드 아래 줄 갱신
+            page2.locator("#trip-same").click()
+            page2.wait_for_timeout(200)
+            t["verdict_status"] = page2.locator("#trip-verdict-status").inner_text()
+            t["count_after"] = page2.locator("#trip-count").inner_text()
+            t["trip_store"] = page2.evaluate("() => localStorage.getItem('danyeowassseumnida-v7-trips')")
+            # 5) AI에게 돌려줄 문장 복사
+            page2.locator("#copy-ai-sentence").click()
+            page2.wait_for_timeout(250)
+            t["ai_copy_status"] = page2.locator("#ai-copy-status").inner_text()
+            try:
+                t["ai_clipboard"] = page2.evaluate("() => navigator.clipboard.readText()")
+            except Exception as exc:
+                t["ai_clipboard"] = f"unread: {type(exc).__name__}"
+            report["trip_clock"] = t
+            page2.screenshot(path=str(EVID / "v73_trip_returned.png"), full_page=False)
+            ctx2.unroute("**/*")
+            ctx2.close()
+
             # 빈 결과 데모 스크린샷 (모바일)
             ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="ko-KR")
             page = ctx.new_page()

@@ -26,6 +26,59 @@
 
 > **v7.1 보정 (2026-12-23 11:46, v7 63.0 → 재제출)** — v7 첫 채점 63.0에서 감점이 뚜렷했던 5곳을 보강했습니다: ① **사용자와 문제 ‘대상·순간’**(0.5/3) → 첫 화면 제목 아래 한 줄 “매달 카드 결제일 전날 밤 10시, 월급 200만 원대 1인가구 30대 직장인이 AI가 추천해 준 유료 구독을 결제하기 전에 여는 도구입니다.” ② **숨은 사실**(2.5/5) → 핵심 숫자 아래 「이 서비스가 아니면 알 수 없던 사실」 3줄(확인 요청 53편 중 가격을 함께 적은 답변 13편·해지 방법을 적은 답변 10편, Claude 25편 vs 나머지 5곳 28편, 가격 192건 중 다른 금액 12건=6.2%·해지 안내 17편=10%) ③ **안정성**(1.5/3) → `try/except` 실제 오류 화면·카드 0장 자동 빈 안내·첫 화면 실시간 상태 줄(5초 지연 시 “응답이 늦어 저장된 스냅샷을 보여 드리고 있습니다”) ④ **바로 할 일**(4.2/5) → 카드마다 “지금 할 일: {서비스} 해지 경로 — {경로} (약 N클릭)” + 공식 페이지 링크(`genrank/bundles.py` FRICTION) ⑤ **페이지별 메타**(2/3) → OG 이미지 분리(`og-home`·`og-cards`·`og-weekly`·`og-card-diff-01..12`) + 첫 화면에 390×844 실제 캡처. pytest **55개**.
 
+## v7.3 「다녀오기 시계」 — 값이 달랐던 12건, 직접 다녀와 잰 시간 (2026-12-24)
+
+> **한 문장:** AI가 ‘직접 확인하세요’라고 한 곳에 진짜 다녀오면, 돌아온 순간 걸린 시간이 카드에 찍힙니다. · `/healthz` version **7.3.0** · build **7.3.0** · pytest **64 passed** (기존 57 + v7.3 7)
+
+| 화면 문구 | 코드 | 테스트 |
+|---|---|---|
+| 도장 아래 한 줄 `다녀오는 데 0분 4초 · 0번 누름 · 값은 못 찾음` (found·login_required에 따라 `로그인 없이 보임` / `로그인 필요` / `값은 못 찾음`) | `data/trips.json`(12건 실측) · `genrank/trips.py` `trip_line()` | `tests/test_v73.py` `test_every_measured_card_has_trip_line_and_link_on_home_and_cards` · `test_trips_json_has_all_12_measured_cards_with_fields` |
+| 공식 링크 문구를 `직접 다녀와 보기 →`로 바꾸고 바로 아래 `누르면 시간을 잽니다. 돌아오면 여기에 찍힙니다.` | `templates/home_v7.html` `#deck-trip-go`·`#trip-hint` · `templates/card.html` · `templates/cards.html` | `test_first_html_has_return_block_ai_sentence_and_noscript` |
+| 돌아옴 블록(항상 SSR HTML): `다녀오셨어요?` · `견본: 0분 4초 만에 다녀옴` · 버튼 `같은 값이었어요` / `다른 값이었어요` / `못 찾았어요` | `templates/home_v7.html` `#trip-return` · `static/js/trip.js` | `test_first_html_...` · `scripts/v7_check.py` `trip_clock` |
+| 돌아온 순간 `0분 2초 만에 다녀오셨습니다. 우리는 0분 4초가 걸렸고, AI는 이 일을 한 문장으로 넘겼습니다.` | `static/js/trip.js` `checkReturn()` — `visibilitychange` + `pageshow`, 시작 시각은 `sessionStorage` | `scripts/v7_check.py` → `trip_clock.shows_2sec: true` (누름 → 숨김 2초 → 복귀 → ‘2초’ 표시) |
+| `AI에게 돌려줄 문장` 읽기 전용 칸 + `문장 복사` — 예: `쿠팡 와우 멤버십은 2026-12-22 공식 기준 월 7,890원이야. 이 값으로 다시 추천해 줘.` | `genrank/trips.py` `ai_sentence()` · `static/js/trip.js` `copyText()` (`navigator.clipboard.writeText` → 선택 폴백) | `test_every_measured_card_...` · `v7_check.trip_clock.ai_clipboard` |
+| `내가 다녀온 숙제 0건 · 0분 (이 휴대폰에만 저장)` → 판정 버튼을 누르면 `1건 · 0분` (localStorage `danyeowassseumnida-v7-trips`, 서버 전송 없음) | `static/js/trip.js` `renderCount()`·`answer()` | `v7_check.trip_clock.count_after` |
+| `스크립트가 꺼져 있으면 시간은 재지 못합니다. 대신 확인한 값과 공식 링크는 그대로 보입니다.` | `templates/home_v7.html` `#trip-noscript` | `test_first_html_...` |
+| 홈 사실 줄 ① `값이 달랐던 12건을 다녀오는 데 1분 19초, 4번을 눌렀습니다. AI는 이 일을 '확인하세요' 한마디로 넘겼습니다.` | `genrank/trips.py` `totals()` (12건·79초·4번) · `app.py home()` `facts_new` | `test_home_fact_lines_match_trips_totals_and_homework_count` |
+| 홈 사실 줄 ② `확인을 넘긴 53편 중 어디서 확인하는지 주소나 메뉴 경로까지 적은 답은 18편입니다.` | `genrank/homework.py` `_URL_IN_TEXT`·`_MENU_PATH`·`_has_destination()` (53편 원문에서 매 요청 계산: URL 18편 · 메뉴 경로 0편) | same |
+| 구독 수 하나로: 홈 02 `쓰는 구독을 고르세요 (20개)` · 상단 메뉴 `구독 20` · `/s/` `구독 서비스 20종` (GenRank 지수 16종 + 공식 요금표 4종) | `app.py home()` `picker_count` · `templates/base.html`·`subs_index.html` | `test_subscription_count_is_20_everywhere` |
+
+- 새 사실 줄 두 줄에는 각각 근거 `https://www.genrank.com/ko-kr/q/{슬러그}` 링크(`이 답이 나온 질문`)와 측정 주 `2026-12-20`이 붙습니다 (`test_new_fact_lines_have_genrank_question_link_and_week`).
+- **41건 사유 분류(공식 페이지에 값 없음·로그인해야 보임·판매 종료)는 기존 데이터에 없습니다.** 그래서 “AI가 적은 가격 192건을 전부 확인하러 다녀왔습니다…” 줄은 넣지 않았습니다 (추정 금지). 확인 불가 41건은 기존대로 ‘할인·연간·학생·묶음·타 상품 문맥’ 분류입니다.
+
+### 실측 방법 (2026-12-24)
+- 값이 달랐던 카드 12장(`diff_cards`)의 `official_url`을 하나씩 직접 열었습니다. 9장은 Playwright(Chromium) 모바일 **390×844**·ko-KR·Android UA로 `scripts/measure_trips.py`를 돌려 잰 값 그대로입니다 (`seconds` = 페이지에 들어가 공식가를 눈으로 확인하거나 못 찾음을 확정할 때까지의 실측 초, `taps` = 그때까지 실제로 누른 횟수).
+- 국내 접속에서만 열리는 3장(디즈니+ 1 · 티빙 2)은 국내 접속 브라우저로 따로 재어 같은 형식으로 합쳤습니다.
+
+| # | 카드 | 공식 페이지 | 초 | 누름 | 로그인 필요 | 찾음 | 그 방문에서 본 것 |
+|---|---|---|---:|---:|:---:|:---:|---|
+| 1 | 쿠팡 와우 | news.coupang.com/archives/64216/ | 4 | 0 | 아니오 | 못 찾음 | 403 Access Denied — 해외·국내 브라우저 모두 차단 |
+| 2 | 쿠팡 와우 | news.coupang.com/archives/64216/ | 4 | 0 | 아니오 | 못 찾음 | 403 Access Denied |
+| 3 | 쿠팡플레이 | news.coupang.com/archives/64216/ | 4 | 0 | 아니오 | 못 찾음 | 403 Access Denied |
+| 4 | 디즈니+ | disneyplus.com/ko-kr | 11 | 0 | 아니오 | 찾음 | 스탠다드 월 ₩11,500 · 프리미엄 16,500 · 광고형 7,000 한 화면 |
+| 5 | 티빙 | tving.com/contents/plan | 5 | 0 | 아니오 | 못 찾음 | /_error 404 — 현재 이용권 페이지(/membership/tving)엔 베이직 9,500원 |
+| 6 | 티빙 | tving.com/contents/plan | 5 | 0 | 아니오 | 못 찾음 | /_error 404 — 현재 이용권 페이지엔 스탠다드 13,500원 |
+| 7 | 스포티파이 | spotify.com/kr-ko/premium/ | 2 | 0 | 아니오 | 찾음 | Premium 베이직 ₩8,690 · 개인 ₩11,990 바로 보임 |
+| 8 | 스포티파이 | spotify.com/kr-ko/premium/ | 3 | 0 | 아니오 | 찾음 | 같은 화면 |
+| 9 | 네이버 멤버십 | mkt.naver.com/netflix | 9 | 0 | 아니오 | 찾음 | 첫 화면 ‘월 4,900원으로 네넷해!’ |
+| 10 | 멜론 | melon.com/ticket/intro.htm | 21 | 4 | 아니오 | 못 찾음 | 모바일 ‘전체 이용권’에 스트리밍 플러스 11,990원은 있고 8,690원(스트리밍클럽)은 없음 |
+| 11 | YouTube Music | lguplus.com/pogg/magazine/… | 7 | 0 | 아니오 | 못 찾음 | 기사 표에 유튜브 프리미엄 14,900원·라이트 8,500원만 — 11,990원 값 없음 |
+| 12 | 쿠팡플레이 | news.coupang.com/archives/64216/ | 4 | 0 | 아니오 | 못 찾음 | 403 Access Denied |
+
+**합계: 12건 · 79초(1분 19초) · 4번 누름 · 로그인 벽 0곳 · 공식가 확인 4건.** 이 숫자가 그대로 홈 사실 줄과 카드 기록 줄에 들어갑니다.
+
+### 다시 잰 화면 수치 (v7.3, 2026-12-24, `scripts/v7_check.py` → `screenshots/v7_report.json`)
+| 항목 | 휴대전화 **390×844** | 데스크톱 **1280×800** |
+|---|---|---|
+| 판정 카드 top · 높이 | **418px** · 717px | **412px** · 687px |
+| [다음 숙제 →]·[내 구독 저장] 버튼 바닥 | **815px ≤ 844px** | **798px ≤ 800px** |
+| 가로 넘침 | **0px** (8개 주소 × 2 뷰포트 = 16개 확인) | **0px** |
+| 콘솔 오류 | **0** | **0** |
+| h1 · 카드 인용 | 24px (83px) · 15px | 50px (116px) · 17px |
+| 터치 타깃 | 칩 최소 44px · .btn 최소 44px · [다음 숙제 →] 50px | — |
+| 첫 HTML GenRank.com 링크 | 247개 | 247개 |
+| 다녀오기 시계 상호작용 | 누름 → 숨김(visibilitychange) 2초 → 복귀 → `0분 2초 만에 다녀오셨습니다. 우리는 0분 4초가 걸렸고…` → [같은 값이었어요] → `내가 다녀온 숙제 1건 · 0분 (이 휴대폰에만 저장)` · [문장 복사] → 클립보드에 같은 문장 | — |
+
 ## 빠른 시작 (Quick Start) — 복사해서 3줄
 ```bash
 git clone https://github.com/Dev-Gony/genrank-subscription-check.git && cd genrank-subscription-check

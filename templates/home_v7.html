@@ -56,6 +56,7 @@
   <div class="v7-fact" id="hidden-fact" aria-labelledby="v7-fact-title">
     <p class="v7-fact-kicker" id="v7-fact-title">이 서비스가 아니면 알 수 없던 사실 — GenRank.com {{ week_start }} 원문 교차</p>
     <ul class="v7-fact-list">
+      {% for f in facts_new %}<li class="v7-fact-new" data-fact="{{ f.kind }}">{{ f.text }} <cite class="v7-fact-cite">{% for l in f.links %}<a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }}</a>{% if not loop.last %} · {% endif %}{% endfor %} · GenRank.com {{ f.week }}</cite></li>{% endfor %}
       {% for line in hw.facts.lines %}<li>{{ line }}</li>{% endfor %}
     </ul>
   </div>
@@ -94,7 +95,9 @@
     </div>
 
     <p class="v7-note" id="deck-note">{{ hero.note }}</p>
-    <p class="v7-todo" id="deck-todo">{% if hero.cancel_path %}<strong>지금 할 일:</strong> {{ hero.service_name }} {{ hero.cancel_where }} 해지 경로 — {{ hero.cancel_path }} (약 {{ hero.cancel_clicks }}클릭). {% if hero.cancel_trap %}{{ hero.cancel_trap }} {% endif %}<a href="{{ hero.source.url }}" target="_blank" rel="noopener">공식 페이지에서 확인 →</a>{% else %}<strong>지금 할 일:</strong> <a href="{{ hero.source.url }}" target="_blank" rel="noopener">공식 페이지에서 {{ hero.service_name or '요금' }} 확인 →</a>{% endif %}</p>
+    {% if hero_trip %}<p class="v7-trip" id="deck-trip"><span class="v7-trip-line" id="deck-trip-line">{{ trip_line(hero_trip) }}</span></p>{% endif %}
+    <p class="v7-todo" id="deck-todo">{% if hero.cancel_path %}<strong>지금 할 일:</strong> {{ hero.service_name }} {{ hero.cancel_where }} 해지 경로 — {{ hero.cancel_path }} (약 {{ hero.cancel_clicks }}클릭). {% if hero.cancel_trap %}{{ hero.cancel_trap }} {% endif %}<a href="{{ hero.source.url }}" target="_blank" rel="noopener" id="deck-trip-link" data-trip-link data-card-id="{{ hero.id }}">직접 다녀와 보기 →</a>{% else %}<strong>지금 할 일:</strong> <a href="{{ hero.source.url }}" target="_blank" rel="noopener" id="deck-trip-link" data-trip-link data-card-id="{{ hero.id }}">직접 다녀와 보기 →</a>{% endif %}</p>
+    <p class="v7-trip-hint" id="trip-hint"><a class="v7-trip-go" id="deck-trip-go" href="{{ hero.source.url }}" target="_blank" rel="noopener" data-trip-link data-card-id="{{ hero.id }}">직접 다녀와 보기 →</a> 누르면 시간을 잽니다. 돌아오면 여기에 찍힙니다.</p>
 
     <dl class="v7-src" id="deck-src">
       <div><dt>공식 출처</dt><dd><a href="{{ hero.source.url }}" target="_blank" rel="noopener" id="deck-src-link">{{ hero.source.name }}</a></dd></div>
@@ -108,6 +111,27 @@
     </div>
     <p class="v7-detail-line"><a id="deck-detail" href="{{ hero.card_url }}">이 카드 자세히 보기 →</a></p>
     <p class="v7-save-status" id="save-status" role="status" aria-live="polite"></p>
+
+    <section class="v7-return" id="trip-return" data-card-id="{{ hero.id }}" data-measured-seconds="{{ hero_trip.seconds if hero_trip else 0 }}" aria-labelledby="trip-return-title">
+      <h3 class="v7-return-title" id="trip-return-title">다녀오셨어요?</h3>
+      <p class="v7-return-line" id="trip-return-line">{{ trip_sample(hero_trip) }}</p>
+      {% if hero_trip and hero_trip.note %}<p class="v7-trip-note" id="deck-trip-note">다녀와 보니: {{ hero_trip.note }}</p>{% endif %}
+      <div class="v7-return-btns" role="group" aria-label="다녀온 값 판정">
+        <button type="button" class="btn v7-verdict-btn" id="trip-same" data-trip-verdict="same">같은 값이었어요</button>
+        <button type="button" class="btn v7-verdict-btn" id="trip-diff" data-trip-verdict="different">다른 값이었어요</button>
+        <button type="button" class="btn v7-verdict-btn" id="trip-miss" data-trip-verdict="missing">못 찾았어요</button>
+      </div>
+      <p class="v7-return-status" id="trip-verdict-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="v7-ai-return" id="ai-return">
+      <label class="v7-ai-return-label" for="ai-sentence">AI에게 돌려줄 문장</label>
+      <input class="v7-ai-sentence" id="ai-sentence" type="text" readonly value="{{ ai_sentence(hero) if hero.kind == 'diff' else '' }}" aria-label="AI에게 돌려줄 문장">
+      <button type="button" class="btn" id="copy-ai-sentence" data-copy-ai="#ai-sentence">문장 복사</button>
+      <span id="ai-copy-status" role="status" aria-live="polite"></span>
+    </div>
+    <p class="v7-trip-count" id="trip-count" role="status" aria-live="polite">내가 다녀온 숙제 0건 · 0분 (이 휴대폰에만 저장)</p>
+    <p class="v7-noscript-note" id="trip-noscript">스크립트가 꺼져 있으면 시간은 재지 못합니다. 대신 확인한 값과 공식 링크는 그대로 보입니다.</p>
   </article>
 
   {% endif %}
@@ -135,7 +159,7 @@
   <form method="get" action="/#mine" id="homework-form" autocomplete="off">
     <input type="hidden" name="go" value="1">
     <fieldset class="need-picker">
-      <legend><span class="num-inline">01</span> 쓰는 구독을 고르세요 ({{ hw.by_service|length }}개)</legend>
+      <legend><span class="num-inline">01</span> 쓰는 구독을 고르세요 ({{ picker_count }}개)</legend>
       <div class="need-groups">
         {% for g in picker_groups %}
         <div class="need-group">
@@ -228,6 +252,10 @@
       <span class="v7-mini-verdict">AI {{ c.said_label }} → 공식 {{ c.actual_text }} <b>{{ c.diff_label }}</b></span>
       <a class="v7-mini-link" href="{{ c.card_url }}"><span class="v7-mini-stamp v7-stamp-{{ c.verdict_class }}">{{ c.stamp_headline }} · {{ c.stamp_detail }}{% if c.severity == 'boundary' %} <em>(경계)</em>{% endif %}</span></a>
       <span class="v7-mini-src"><a href="{{ c.source.url }}" target="_blank" rel="noopener">{{ c.source.name }} ↗</a> · {{ c.checked }} · <a href="{{ c.genrank_url }}" target="_blank" rel="noopener">GenRank.com 원문 ↗</a></span>
+      {% set tr = trip_index.get(c.id) %}{% if tr %}
+      <p class="v7-trip v7-trip-mini"><span class="v7-trip-line">{{ trip_line(tr) }}</span></p>
+      <p class="v7-trip-go-line"><a class="v7-trip-go" href="{{ c.source.url }}" target="_blank" rel="noopener" data-trip-link data-card-id="{{ c.id }}">직접 다녀와 보기 →</a> <span class="v7-trip-hint">누르면 시간을 잽니다. 돌아오면 여기에 찍힙니다.</span></p>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -325,4 +353,5 @@
 {% block scripts %}
 <script type="application/json" id="deck-data">{{ deck_json|safe }}</script>
 <script src="/static/homework.js?v={{ build_version }}" defer></script>
+<script src="/static/js/trip.js?v={{ build_version }}" defer></script>
 {% endblock %}

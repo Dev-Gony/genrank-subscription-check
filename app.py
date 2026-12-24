@@ -5,7 +5,7 @@ URL의 `p` 파라미터(또는 브라우저 localStorage)로만 다뤄 서버에
 
 라우트
   GET /                    결제 전날 밤 — 1인가구 구독 판결서 (도장·사건번호·절감액·.ics·SVG 카드)
-  GET /s/                  구독 16종 찾아보기
+  GET /s/                  구독 20종 찾아보기
   GET /s/<key>/            구독 상세 (AI별 언급, 순위 변화, 대안, 질문, 인용 출처)
   GET /c/                  카테고리 목록
   GET /c/<key>/            카테고리 순위·질문·출처
@@ -51,8 +51,9 @@ from genrank.bundles import (AI_WEIGHT_MODES as BUNDLE_AI_MODES, CHECKED as BUND
                              receipt_svg as bundle_receipt, solve as bundle_solve)
 from genrank.weekly import load_cached_edition, refresh_if_newer
 from genrank import homework as HW
+from genrank import trips as TRIPS
 
-BUILD_VERSION = "7.2.0"
+BUILD_VERSION = "7.3.0"
 DATA_PATH = BASE_DIR / "data" / "edition.json"
 DEMO_MODES = ("error", "empty", "loading")
 SEED_NEEDS = ["netflix", "youtube-premium", "melon", "coupang-wow", "chatgpt-plus"]
@@ -256,6 +257,10 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     store = {"current": edition, "insights": Insights(edition), "hw_key": None, "hw": None}
     edition = _EditionProxy(store)
     insights = _InsightsProxy(store)
+    # v7.3 「다녀오기 시계」 — 값이 달랐던 12건의 실측 기록 (data/trips.json, 2026-12-24)
+    trips_list = TRIPS.load()
+    trip_index = TRIPS.by_card(trips_list)
+    trip_totals = TRIPS.totals(trips_list)
 
     app = Flask(
         __name__,
@@ -279,6 +284,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     app.jinja_env.globals["eun"] = lambda w: josa(w, "eun")
     app.jinja_env.globals["iga"] = lambda w: josa(w, "i")
     app.jinja_env.globals["gwa"] = lambda w: josa(w, "gwa")
+    app.jinja_env.globals["trip_line"] = TRIPS.trip_line
+    app.jinja_env.globals["trip_sample"] = TRIPS.sample_line
+    app.jinja_env.globals["ai_sentence"] = TRIPS.ai_sentence
 
     @app.context_processor
     def inject_globals():
@@ -306,6 +314,8 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "sub_checks": SUB_CHECKS,
             "build_version": BUILD_VERSION,
             "inline_css": _read_css(),
+            "trip_index": trip_index,
+            "trip_totals": trip_totals,
             "demo": request.args.get("demo") if request.args.get("demo") in DEMO_MODES else None,
             "site_url": (request.url_root or "http://localhost:5000/").rstrip("/"),
         }
@@ -392,7 +402,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                 ics_url="/homework.ics?day=25", share_line="", picker_groups=[], day=25,
                 response_rows=[], sandbox_cards=[], deck_json="[]", checked_day=BUNDLE_CHECKED,
                 sources=BUNDLE_SOURCES, last_checked=None, last_checked_week=None,
-                cron_last_checked=None,
+                cron_last_checked=None, picker_count=len(BUNDLE_SERVICES), facts_new=[], hero_trip=None,
                 meta=_meta("지금 숙제 카드를 만들지 못했습니다 — 다녀왔습니다",
                            "GenRank.com API 응답이 오지 않아 저장된 스냅샷으로 다시 시도합니다.",
                            "og-home.png", "/"))
@@ -425,6 +435,42 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                               "diff_count": sum(1 for c in hw["diff_cards"] if c["service_key"] == svc["key"]),
                               "request_count": sum(1 for c in hw["request_cards"] if c["service_key"] == svc["key"])})
             picker_groups.append({"key": g["key"], "name": g["name"], "items": items})
+        picker_count = sum(len(g["items"]) for g in picker_groups)  # 20 — 실제 목록(체크박스) 수
+        # v7.3 — 새 사실 줄 2개 (기존 세 줄 위에 붙는다). 숫자는 trips.py 합계·homework.py 계산값 그대로.
+        facts_new = []
+        tt = trip_totals
+        if tt.get("count"):
+            diff_slug_counts: dict[str, int] = {}
+            for c in hw["diff_cards"]:
+                diff_slug_counts[c["slug"]] = diff_slug_counts.get(c["slug"], 0) + 1
+            diff_top = sorted(diff_slug_counts, key=lambda s_: (-diff_slug_counts[s_], s_))[:1]
+            diff_links = []
+            for i_, s_ in enumerate(diff_top):
+                diff_links.append({"url": edition.question_url(s_), "label": "이 답이 나온 질문"})
+            facts_new.append({
+                "kind": "trips",
+                "text": (f"값이 달랐던 {tt['count']}건을 다녀오는 데 {TRIPS.duration_label(tt['total_seconds'])}, "
+                         f"{tt['total_taps']}번을 눌렀습니다. AI는 이 일을 '확인하세요' 한마디로 넘겼습니다."),
+                "links": diff_links, "week": hw["week_start"],
+            })
+        req_slug_counts: dict[str, int] = {}
+        seen_req: set = set()
+        for c in hw["request_cards"]:
+            k_ = (c["slug"], c["model_id"])
+            if k_ in seen_req:
+                continue
+            seen_req.add(k_)
+            req_slug_counts[c["slug"]] = req_slug_counts.get(c["slug"], 0) + 1
+        req_top = sorted(req_slug_counts, key=lambda s_: (-req_slug_counts[s_], s_))[:1]
+        req_links = []
+        for i_, s_ in enumerate(req_top):
+            req_links.append({"url": edition.question_url(s_), "label": "이 답이 나온 질문"})
+        facts_new.append({
+            "kind": "destination",
+            "text": (f"확인을 넘긴 {hw['request']['responses']}편 중 어디서 확인하는지 주소나 메뉴 경로까지 적은 답은 "
+                     f"{hw['facts']['request_with_destination']}편입니다."),
+            "links": req_links, "week": hw["week_start"],
+        })
         # 첫 HTML에 GenRank.com 상세 링크를 넉넉히 — 질문 29 × AI 6곳 응답 목록(174개)
         response_rows = []
         for slug, q in edition.questions.items():
@@ -460,13 +506,20 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                        "model_short", "question", "genrank_url", "local_url", "card_url", "note", "request_kind",
                        "occurrences", "checked", "cancel_where", "cancel_path", "cancel_clicks", "cancel_trap")
         deck_json = json.dumps([
-            {**{k: c.get(k) for k in deck_fields}, "source": c.get("source")} for c in deck
+            {**{k: c.get(k) for k in deck_fields}, "source": c.get("source"),
+             "trip_line": TRIPS.trip_line(trip_index.get(c["id"])),
+             "trip_note": (trip_index.get(c["id"]) or {}).get("note", ""),
+             "trip_seconds": (trip_index.get(c["id"]) or {}).get("seconds", 0),
+             "ai_sentence": TRIPS.ai_sentence(c) if c.get("kind") == "diff" else ""}
+            for c in deck
         ], ensure_ascii=False)
+        hero_trip = trip_index.get(hero["id"]) if hero else None
         return render_template(
             "home_v7.html", page="home", hw=hw, hero=hero, deck=deck, diff_cards=diff_cards,
             deck_json=deck_json, fatal_error=False,
             needs=needs, submitted=submitted, summ=summ, next_night=next_night, ics_url=ics_url,
-            share_line=share, picker_groups=picker_groups, day=day,
+            share_line=share, picker_groups=picker_groups, picker_count=picker_count, day=day,
+            facts_new=facts_new, hero_trip=hero_trip,
             response_rows=response_rows, sandbox_cards=sandbox,
             checked_day=BUNDLE_CHECKED, sources=BUNDLE_SOURCES,
             last_checked=(last.get("at").isoformat(timespec="seconds") if last.get("at") else None),
@@ -723,10 +776,19 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     @app.get("/s/")
     def subs_index():
         cards = edition.all_presets_summary()
-        title = f"구독 서비스 16종 — AI 6곳 언급률과 순위 | {APP_NAME}"
-        desc = ("넷플릭스·유튜브 프리미엄·티빙·멜론·쿠팡 와우·ChatGPT Plus 등 16개 구독 서비스가 "
-                f"GenRank.com 이번 주({edition.week_start}) 측정에서 AI 6곳의 답변에 얼마나 자주 나왔는지 한 눈에.")
-        return render_template("subs_index.html", page="subs", cards=cards, groups=GROUPS,
+        # v7.3 — 구독 수를 20으로 통일: GenRank.com 지수 16종 + 공식 요금표만 있는 4종
+        extra_rows = []
+        for svc in BUNDLE_SERVICES:
+            if svc["key"] in PRESET_BY_KEY or svc.get("genrank") in PRESET_BY_KEY:
+                continue
+            tiers = {t[0]: t for t in svc["tiers"]}
+            dft = tiers[svc["default"]]
+            extra_rows.append({"key": svc["key"], "name": svc["name"], "group": svc["group"],
+                               "price": dft[2], "price_label": f"{dft[1]} {dft[2]:,}원"})
+        title = f"구독 서비스 20종 — AI 6곳 언급률과 공식 요금 | {APP_NAME}"
+        desc = ("넷플릭스·유튜브 프리미엄·티빙·멜론·쿠팡 와우·ChatGPT Plus 등 20개 구독 서비스의 "
+                f"공식 요금과 GenRank.com 이번 주({edition.week_start}) 측정에서 AI 6곳의 답변에 얼마나 자주 나왔는지 한 눈에.")
+        return render_template("subs_index.html", page="subs", cards=cards, extra_rows=extra_rows, groups=GROUPS,
                                meta=_meta(title, desc, "og-subs-index.png", "/s/"))
 
     @app.get("/s/<path:key>/")
@@ -890,6 +952,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
             "cards": len(hwd["cards"]),
             "top_model": hwd["request"]["top_model"],
         }
+        out["trips"] = {"count": trip_totals["count"], "total_seconds": trip_totals["total_seconds"],
+                        "total_taps": trip_totals["total_taps"], "login_wall_count": trip_totals["login_wall_count"],
+                        "found_count": trip_totals["found_count"], "measured_on": trip_totals["measured_on"]}
         out["refresh_policy"] = "매주 일요일 새 측정이 올라오면 Vercel Cron(매일 04:00 KST 확인, 새 주면 재구축)이 GenRank.com API에서 다시 받아 에디션을 다시 만듭니다."
         out["weekly_refresh"] = {"cron_endpoint": "/api/cron/weekly-edition", "vercel_cron": "0 19 * * * (UTC) = 매일 04:00 KST",
                                   "method": "GET /runs 로 최신 완료 주를 보고, 새 주면 같은 API 경로로 다시 받아 갱신"}
@@ -941,7 +1006,9 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
                         "week_start": edition.week_start, "entities": len(edition.entities),
                         "questions": len(edition.questions),
                         "homework_cards": len(hwd["cards"]), "diff_cards": hwd["prices"]["diff"],
-                        "request_sentences": hwd["request"]["sentences"]})
+                        "request_sentences": hwd["request"]["sentences"],
+                        "trips": trip_totals["count"], "trip_seconds": trip_totals["total_seconds"],
+                        "trip_taps": trip_totals["total_taps"]})
 
     # ------------------------------------------------------------------ SEO
     @app.get("/robots.txt")
@@ -975,7 +1042,7 @@ def create_app(settings: Settings | None = None, edition: Edition | None = None)
     def not_found(e):
         return render_template("404.html", page="error",
                                meta=_meta(f"페이지를 찾지 못했습니다 — {APP_NAME}",
-                                          "찾는 구독 서비스·카테고리·질문이 이 사이트에 없습니다. 구독 16종 목록에서 다시 찾아보세요.",
+                                          "찾는 구독 서비스·카테고리·질문이 이 사이트에 없습니다. 구독 20종 목록에서 다시 찾아보세요.",
                                           "og-home.png", request.path)), 404
 
     @app.errorhandler(500)

@@ -62,7 +62,7 @@
       <tr><th scope="row"><code>GET /categories/{key}/matrix</code></th><td>{{ stats.categories }}개 카테고리 · AI 6곳 × 최근 4주</td><td>구독별 AI별 언급 횟수(몇 번 중 몇 번)와 언급률</td></tr>
       <tr><th scope="row"><code>GET /categories/{key}/questions</code></th><td>{{ stats.questions }}개 질문</td><td>카테고리 질문 목록과 질문 페이지 목록</td></tr>
       <tr><th scope="row"><code>GET /categories/{key}/citations</code></th><td>{{ stats.categories }}개 카테고리 × 상위 10개 출처</td><td>카테고리별 자주 인용된 출처</td></tr>
-      <tr><th scope="row"><code>GET /entities/{slug}/overview</code></th><td>구독 {{ stats.presets }}종 + 서비스 본체 2종</td><td>구독별 순위 추이(4주), 함께 불린 서비스, 인용 출처, 질문, 설명</td></tr>
+      <tr><th scope="row"><code>GET /entities/{slug}/overview</code></th><td>구독 지수 {{ stats.presets }}종 + 서비스 본체 2종</td><td>구독별 순위 추이(4주), 함께 불린 서비스, 인용 출처, 질문, 설명</td></tr>
       <tr><th scope="row"><code>GET /questions/{slug}/results</code></th><td>질문 {{ stats.questions }}개 × AI 6곳</td><td>질문별 AI 6곳 답변·추천 순서·인용 출처·구독별 언급 셀</td></tr>
       <tr><th scope="row"><code>GET /models</code>, <code>GET /runs</code></th><td>측정 패널 {{ stats.models }}곳 · 최근 완료 주차</td><td>AI 서비스 이름·가중치, 최신 측정 주 확인</td></tr>
     </tbody>
@@ -96,7 +96,7 @@
     <li><strong>주간 자동 갱신 (Vercel Cron):</strong> <code>vercel.json</code>의 <code>crons</code>가 매일 04:00 KST(<code>0 19 * * *</code> UTC)에 <code>/api/cron/weekly-edition</code>을 호출합니다. 이 함수는 <code>GET /runs</code>로 GenRank.com 최신 완료 주를 확인하고, 저장 스냅샷보다 새 주면 <strong>같은 API 경로로 에디션을 다시 받아</strong> 캐시의 <code>edition.json</code>에 쓰고, 지금부터 새 주 화면을 서빙합니다. 새 주가 아니면 아무것도 하지 않습니다. <code>CRON_SECRET</code>을 설정하면 Vercel Cron의 <code>Authorization: Bearer</code> 헤더를 검사합니다.</li>
     <li><strong>수동·개발용:</strong> <code>python3 scripts/fetch_edition.py</code>가 같은 빌더(<code>genrank/edition_builder.py</code>)로 <code>data/edition.json</code>을 새로 만듭니다.</li>
     <li><strong>실시간 확인:</strong> 화면은 <code>GET /api/edition-status</code>로 최신 완료 주와 스냅샷 주를 비교해 바닥말에 표시합니다(새 주가 있으면 “새 측정 주가 올라왔습니다”, 확인 실패·지연이면 저장 스냅샷으로 계속 보여 준다는 안내). 응답은 ETag와 6시간 캐시로 재사용합니다.</li>
-    <li><strong>스냅샷 현재 상태:</strong> 측정 주 {{ week_start }} · 생성 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 질문 {{ stats.questions }}개 · 구독 {{ stats.presets }}종 · 카테고리 {{ stats.categories }}개</li>
+    <li><strong>스냅샷 현재 상태:</strong> 측정 주 {{ week_start }} · 생성 {{ stats.generated_at[:16].replace('T', ' ') }} KST · 질문 {{ stats.questions }}개 · 구독 지수 {{ stats.presets }}종 · 카테고리 {{ stats.categories }}개</li>
   </ul>
   <p class="more-link"><a href="/api/edition-status" target="_blank" rel="noopener">스냅샷 상태 JSON 보기 →</a> · <a href="/api/cron/weekly-edition" target="_blank" rel="noopener">주간 갱신 엔드포인트 상태 보기 →</a> · <a href="https://youtu.be/k7LPO8kJQEo" target="_blank" rel="noopener">시연 영상 보기 (YouTube) →</a></p>
 </section>
@@ -147,5 +147,5 @@
   <p>GenRank.com 공모전 2027 개발 트랙 출품작 (참가 번호 0252) · <a href="{{ genrank_contest }}" target="_blank" rel="noopener">공모전 안내</a></p>
 </section>
 
-<p class="back-line"><a href="/">← 오늘 밤의 점검</a> · <a href="/s/">구독 16종</a> · <a href="/c/">카테고리 5곳</a></p>
+<p class="back-line"><a href="/">← 오늘 밤의 점검</a> · <a href="/s/">구독 20종</a> · <a href="/c/">카테고리 5곳</a></p>
 {% endblock %}
